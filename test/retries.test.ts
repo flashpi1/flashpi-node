@@ -44,6 +44,7 @@ describe('errors', () => {
     [400, 'malformed_json', BadRequestError],
     [401, 'invalid_api_key', AuthenticationError],
     [403, 'key_read_only', PermissionDeniedError],
+    [403, 'credits_frozen', PermissionDeniedError],
     [404, 'not_found', NotFoundError],
     [409, 'sequential_already_used', ConflictError],
     [413, 'payload_too_large', APIError],
@@ -267,6 +268,14 @@ describe('retries', () => {
     const { flashpi, sent } = client([problem(503, 'demo_issuer_unavailable')])
     const { error } = await settle(flashpi.invoices.create({} as never))
     expect(error).toBeInstanceOf(InternalServerError)
+    expect(sent).toHaveLength(1)
+  })
+
+  it('does not retry a 402 insufficient_credits: the account has no credits left', async () => {
+    const { flashpi, sent } = client([problem(402, 'insufficient_credits')])
+    const { error } = await settle(flashpi.invoices.create({} as never))
+    expect(error).toBeInstanceOf(APIError)
+    expect(error).toMatchObject({ status: 402, code: 'insufficient_credits' })
     expect(sent).toHaveLength(1)
   })
 
