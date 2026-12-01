@@ -89,6 +89,18 @@ They all return the document. By default the answer comes right away with the st
 with `waitTimeoutSeconds`) and returns `authorized`, `rejected` or `failed`; if the SRI takes
 longer, it returns `processing` or `pending_sri` and the document carries on.
 
+`flashpi.status.get()`, which needs no key, tells whether the API answers and, in `sri`, how the
+SRI's web services are doing in its test (`test`) and production (`production`) environments,
+which Flashpi checks every minute: `operational`, `degraded`, `outage` or `unknown`. While the
+SRI does not answer, Flashpi keeps the documents and retries them.
+
+```ts
+const { sri } = await flashpi.status.get()
+if (sri.production.status === 'outage') {
+  console.log("The SRI's production environment has not answered since", sri.production.since)
+}
+```
+
 ## Documents
 
 ```ts
@@ -295,6 +307,11 @@ Once an issuer has live documents, a test key can no longer change it, its estab
 emission points, nor renew its signature: the API answers 403 `live_key_required`, and a live key
 is needed. An accepted certificate may carry `warnings`: with `ruc_mismatch`, it is a test
 certificate that is not for the issuer's RUC, and it signs test documents only.
+
+The signature's holder is `onboarding.certificate.holder`: show its `companyName` as the company
+(its razón social; `null` for a natural person) and `jobTitle` as the holder's job title.
+`organization` is the certificate's O as it is, and some certification authorities put their own
+name there.
 
 ## Options
 

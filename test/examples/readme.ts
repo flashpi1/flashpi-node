@@ -61,6 +61,11 @@ export async function gettingStarted(): Promise<void> {
   const restOfTheTotal: CreateInvoice['payments'] = [{ method: 'cash' }]
   console.log(restOfTheTotal)
 
+  const { sri } = await flashpi.status.get()
+  if (sri.production.status === 'outage') {
+    console.log('El SRI de producción no responde desde', sri.production.since)
+  }
+
   const document = await flashpi.documents.get(invoice.id)
   console.log(document.number)
   const { xml, kind } = await flashpi.documents.xml(invoice.id)

@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { type CertificateWarning, ConflictError, type CreateInvoice, type Flashpi } from '../src'
+import {
+  type CertificateWarning,
+  ConflictError,
+  type CreateInvoice,
+  type Flashpi,
+  type IssuerOnboardingHolder,
+  type SriEnvironmentStatus,
+} from '../src'
 import { client, documentBody, json, page, problem, sentJson } from './support'
 
 const I = 'iss_1'
@@ -451,6 +458,68 @@ describe('certificates', () => {
     expect(certificate.warnings.map(({ code }) => code)).toEqual(['ruc_mismatch'])
     const clean = await flashpi.issuers.certificates.get(I, C)
     expect(clean.warnings).toEqual([])
+  })
+})
+
+describe('issuer onboardings', () => {
+  it("reads the holder's company and job title", async () => {
+    const representative: IssuerOnboardingHolder = {
+      commonName: 'JUAN CARLOS PEREZ LOPEZ',
+      organization: 'ENTIDAD DE CERTIFICACION S.A.',
+      companyName: 'SUPERMERCADOS LA PRADERA S.A.',
+      jobTitle: 'REPRESENTANTE LEGAL',
+    }
+    const person: IssuerOnboardingHolder = {
+      commonName: 'MARIA FERNANDA SALAZAR VEGA',
+      organization: null,
+      companyName: null,
+      jobTitle: null,
+    }
+    const { flashpi } = client([
+      json({ id: O, status: 'ready', certificate: { holder: representative } }),
+      json({ id: O, status: 'ready', certificate: { holder: person } }),
+    ])
+    const onboarding = await flashpi.issuerOnboardings.get(O)
+    expect(onboarding.certificate?.holder).toEqual(representative)
+    expect(onboarding.certificate?.holder.companyName).toBe('SUPERMERCADOS LA PRADERA S.A.')
+    expect(onboarding.certificate?.holder.jobTitle).toBe('REPRESENTANTE LEGAL')
+    const natural = await flashpi.issuerOnboardings.get(O)
+    expect(natural.certificate?.holder.companyName).toBeNull()
+    expect(natural.certificate?.holder.jobTitle).toBeNull()
+  })
+})
+
+describe('status', () => {
+  it('reads the availability of the SRI per environment', async () => {
+    const test: SriEnvironmentStatus = {
+      status: 'operational',
+      since: '2026-11-29T03:36:39.705Z',
+      checkedAt: '2026-12-01T11:56:49.145Z',
+      latencyMs: 498,
+    }
+    const production: SriEnvironmentStatus = {
+      status: 'outage',
+      since: '2026-12-01T11:42:03.000Z',
+      checkedAt: '2026-12-01T11:56:49.488Z',
+      latencyMs: null,
+    }
+    const unknown: SriEnvironmentStatus = {
+      status: 'unknown',
+      since: null,
+      checkedAt: null,
+      latencyMs: null,
+    }
+    const { flashpi } = client([
+      json({ status: 'operational', sri: { test, production } }),
+      json({ status: 'operational', sri: { test: unknown, production: unknown } }),
+    ])
+    const status = await flashpi.status.get()
+    expect(status.status).toBe('operational')
+    expect(status.sri).toEqual({ test, production })
+    expect(status.sri.test.latencyMs).toBe(498)
+    expect(status.sri.production.status).toBe('outage')
+    const starting = await flashpi.status.get()
+    expect(starting.sri.production).toEqual(unknown)
   })
 })
 

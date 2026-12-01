@@ -104,7 +104,7 @@ export class Flashpi {
   readonly webhookEndpoints: WebhookEndpoints
   /** Events of documents, certificates and email sending. */
   readonly events: Events
-  /** The API's status. */
+  /** The API's status and the SRI's availability per environment. */
   readonly status: Status
   /** Verify the signature of webhooks you receive. */
   readonly webhooks: Webhooks
