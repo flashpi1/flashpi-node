@@ -80,6 +80,8 @@ export type {
   Pagination,
   ProblemDetails,
   RotateWebhookEndpointSecret,
+  SriEnvironmentStatus,
+  SriStatus,
   Status,
   SupportingDocument,
   SupportingDocumentTax,
