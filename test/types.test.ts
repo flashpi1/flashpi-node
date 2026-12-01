@@ -19,8 +19,13 @@ import type {
   Event,
   FieldErrorCode,
   HeadersLike,
+  IssuerOnboarding,
+  IssuerOnboardingHolder,
   Problem,
   RequestOptions,
+  SriEnvironmentStatus,
+  SriStatus,
+  Status,
   ThinEvent,
   WithholdingPayment,
 } from '../src'
@@ -59,6 +64,26 @@ describe('public types', () => {
     expectTypeOf<'certificate_ruc_mismatch' | 'sri_authorization_mismatch'>().toExtend<
       DocumentFailure['code']
     >()
+  })
+
+  it("types the certificate holder's company and job title", () => {
+    type Holder = NonNullable<IssuerOnboarding['certificate']>['holder']
+    expectTypeOf<Holder>().toEqualTypeOf<IssuerOnboardingHolder>()
+    expectTypeOf<IssuerOnboardingHolder['companyName']>().toEqualTypeOf<string | null>()
+    expectTypeOf<IssuerOnboardingHolder['jobTitle']>().toEqualTypeOf<string | null>()
+    expectTypeOf<IssuerOnboardingHolder['organization']>().toEqualTypeOf<string | null>()
+  })
+
+  it('types the availability of the SRI per environment', () => {
+    expectTypeOf<Status['sri']>().toEqualTypeOf<SriStatus>()
+    expectTypeOf<SriStatus['test']>().toEqualTypeOf<SriEnvironmentStatus>()
+    expectTypeOf<SriStatus['production']>().toEqualTypeOf<SriEnvironmentStatus>()
+    expectTypeOf<SriEnvironmentStatus['status']>().toEqualTypeOf<
+      'operational' | 'degraded' | 'outage' | 'unknown'
+    >()
+    expectTypeOf<SriEnvironmentStatus['since']>().toEqualTypeOf<string | null>()
+    expectTypeOf<SriEnvironmentStatus['checkedAt']>().toEqualTypeOf<string | null>()
+    expectTypeOf<SriEnvironmentStatus['latencyMs']>().toEqualTypeOf<number | null>()
   })
 
   it('types the documented problem extension members and allows others', () => {
