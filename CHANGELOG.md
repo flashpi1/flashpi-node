@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.2](https://github.com/flashpi1/flashpi-node/compare/v0.3.1...v0.3.2) (2026-12-01)
+
+
+### Bug fixes
+
+* **types:** export SriStatus and SriEnvironmentStatus ([5bcd3b1](https://github.com/flashpi1/flashpi-node/commit/5bcd3b140042acc4847a8240dab92530d4df755b))
+* **types:** sync the API contract of 2026-12-01 ([460e82c](https://github.com/flashpi1/flashpi-node/commit/460e82cd493e95b2ab1468300203a099df3bb741))
+
 ## [0.3.1](https://github.com/flashpi1/flashpi-node/compare/v0.3.0...v0.3.1) (2026-11-25)
 
 
