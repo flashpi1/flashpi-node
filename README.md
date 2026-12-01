@@ -152,17 +152,18 @@ try {
 }
 ```
 
-| Clase                      | Estado | Ejemplos de `code`                                                                |
-| -------------------------- | ------ | --------------------------------------------------------------------------------- |
-| `BadRequestError`          | 400    | `malformed_json`, `invalid_idempotency_key`                                       |
-| `AuthenticationError`      | 401    | `authentication_required`, `invalid_api_key`                                      |
-| `PermissionDeniedError`    | 403    | `key_read_only`, `key_scope_mismatch`, `ip_not_allowed`, `live_key_required`      |
-| `NotFoundError`            | 404    | `not_found`                                                                       |
-| `ConflictError`            | 409    | `sequential_already_used`, `ride_not_available`, `webhook_endpoint_limit_reached` |
-| `UnprocessableEntityError` | 422    | `validation_failed`, `total_mismatch`                                             |
-| `RateLimitError`           | 429    | `demo_issuer_quota_exceeded`, `account_email_limit_reached`                       |
-| `InternalServerError`      | 5xx    | `internal_error`                                                                  |
-| `ConnectionError`          | —      | sin respuesta (red); `TimeoutError` si se agotó el tiempo                         |
+| Clase                      | Estado | Ejemplos de `code`                                                                             |
+| -------------------------- | ------ | ---------------------------------------------------------------------------------------------- |
+| `BadRequestError`          | 400    | `malformed_json`, `invalid_idempotency_key`                                                    |
+| `AuthenticationError`      | 401    | `authentication_required`, `invalid_api_key`                                                   |
+| `APIError`                 | 402    | `insufficient_credits`                                                                         |
+| `PermissionDeniedError`    | 403    | `key_read_only`, `key_scope_mismatch`, `ip_not_allowed`, `live_key_required`, `credits_frozen` |
+| `NotFoundError`            | 404    | `not_found`                                                                                    |
+| `ConflictError`            | 409    | `sequential_already_used`, `ride_not_available`, `webhook_endpoint_limit_reached`              |
+| `UnprocessableEntityError` | 422    | `validation_failed`, `total_mismatch`                                                          |
+| `RateLimitError`           | 429    | `demo_issuer_quota_exceeded`, `account_email_limit_reached`                                    |
+| `InternalServerError`      | 5xx    | `internal_error`                                                                               |
+| `ConnectionError`          | —      | sin respuesta (red); `TimeoutError` si se agotó el tiempo                                      |
 
 Algunos errores traen datos extra en `error.problem`, por ejemplo `documentId`, `limit`,
 `resetsAt` o `rideStatus`. Para recibir los mensajes en español:
@@ -208,6 +209,10 @@ Una llamada cancelada con `signal` rechaza con el motivo de la señal, que no es
 
 Los límites diarios (como la cuota del emisor demo) no se reintentan: se lanzan como
 `RateLimitError` con `retryAfter` en segundos.
+
+Tampoco se reintentan un 402 `insufficient_credits` (la cuenta no tiene créditos para un
+documento live; los documentos de prueba siguen gratis) ni un 403 `credits_frozen` (los créditos de
+la cuenta están retenidos mientras Flashpi revisa un pago; escribe a soporte@flashpi.com.ec).
 
 ## Webhooks
 
