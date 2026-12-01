@@ -492,7 +492,7 @@ export type paths = {
         };
         /**
          * Service status
-         * @description Public status of the Flashpi API: `operational` whenever the API answers. It reports no components and no SRI availability. Flashpi's status page, https://flashpi.com.ec/status, shows each component and the notices about incidents, maintenance and the SRI.
+         * @description Public status of the Flashpi API, `operational` whenever the API answers, and the availability of the SRI's web services per environment, which Flashpi checks every minute from its servers. Flashpi's status page, https://flashpi.com.ec/status, also shows the console, the docs and the notices about incidents and maintenance.
          */
         get: operations["statusGet"];
         put?: never;
@@ -2558,7 +2558,17 @@ export type components = {
              */
             commonName: string | null;
             /**
-             * @description Organization (O): usually the company of a legal representative.
+             * @description The company (razón social) the certificate states: where the issuing CA keeps it (its own field on older certificates, else the subject's O), never the CA's own name. Null for a natural person or when it is not known.
+             * @example SUPERMERCADOS LA PRADERA S.A.
+             */
+            companyName: string | null;
+            /**
+             * @description The holder's job title (cargo), when the certificate states it.
+             * @example REPRESENTANTE LEGAL
+             */
+            jobTitle: string | null;
+            /**
+             * @description Organization (O) as the certificate's subject states it. Some CAs put their own name there: show companyName as the company.
              * @example SUPERMERCADOS LA PRADERA S.A.
              */
             organization: string | null;
@@ -2833,10 +2843,43 @@ export type components = {
         };
         /** @description No options yet: send an empty object or no body. */
         SendDocumentEmail: Record<string, never>;
-        /** @description Public status of the Flashpi API. Components and SRI notices are on the status page, https://flashpi.com.ec/status. */
-        Status: {
+        /** @description Availability of one SRI environment's web services, as Flashpi checks them every minute from its servers: the reception service's WSDL and a query of the authorization service that creates nothing. */
+        SriEnvironmentStatus: {
             /**
-             * @description Overall status of Flashpi.
+             * Format: date-time
+             * @description When the latest check finished; null before the first one.
+             * @example 2026-11-27T19:30:05.000Z
+             */
+            checkedAt: string | null;
+            /**
+             * @description The slower web service's answer time in the latest check, in milliseconds; null when the status is `outage` or `unknown`, or when the latest check failed.
+             * @example 140
+             */
+            latencyMs: number | null;
+            /**
+             * Format: date-time
+             * @description Since when `status` holds; null while it is `unknown`.
+             * @example 2026-11-27T19:02:11.000Z
+             */
+            since: string | null;
+            /**
+             * @description `operational`: both web services answered in the latest check. `degraded`: they answered, the slower one in 3 seconds or more. `outage`: two checks in a row failed (no answer within 10 seconds, an HTTP error or an unexpected answer); while the SRI does not answer, Flashpi keeps the documents and retries them. `unknown`: no recent check (none answered yet, or the latest is more than 5 minutes old).
+             * @example operational
+             * @enum {string}
+             */
+            status: "operational" | "degraded" | "outage" | "unknown";
+        };
+        /** @description Availability of the SRI per environment: `test` is the pruebas environment (documents of test keys), `production` the production one (documents of live keys). */
+        SriStatus: {
+            production: components["schemas"]["SriEnvironmentStatus"];
+            test: components["schemas"]["SriEnvironmentStatus"];
+        };
+        /** @description Public status of the Flashpi API and of the SRI. The status page, https://flashpi.com.ec/status, also shows the console, the docs and the notices. */
+        Status: {
+            /** @description Availability of the SRI's web services per environment. */
+            sri: components["schemas"]["SriStatus"];
+            /**
+             * @description Overall status of Flashpi: `operational` whenever the API answers.
              * @example operational
              * @enum {string}
              */
@@ -3593,6 +3636,8 @@ export type Pagination = components['schemas']['Pagination'];
 export type ProblemDetails = components['schemas']['ProblemDetails'];
 export type RotateWebhookEndpointSecret = components['schemas']['RotateWebhookEndpointSecret'];
 export type SendDocumentEmail = components['schemas']['SendDocumentEmail'];
+export type SriEnvironmentStatus = components['schemas']['SriEnvironmentStatus'];
+export type SriStatus = components['schemas']['SriStatus'];
 export type Status = components['schemas']['Status'];
 export type SupportingDocument = components['schemas']['SupportingDocument'];
 export type SupportingDocumentTax = components['schemas']['SupportingDocumentTax'];
