@@ -14,6 +14,10 @@ import { certificateForm } from './uploads'
  * `verifying` until it is `ready` (Flashpi reads the holder, RUC and SRI data) or `rejected`,
  * review the prefill, then complete it.
  * Needs an account-scoped API key with read_write access.
+ *
+ * The certificate's holder is `onboarding.certificate.holder`: show its `companyName` as the
+ * company (null for a natural person), not `organization`, the certificate's raw subject O,
+ * where some certification authorities put their own name. `jobTitle` is the holder's cargo.
  */
 export class IssuerOnboardings extends APIResource {
   /** Starts an onboarding with a .p12 and its password. It starts `verifying`. */
