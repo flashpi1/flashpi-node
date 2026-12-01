@@ -65,8 +65,12 @@ describe.skipIf(!configured)('the live API in test mode', () => {
     flashpi = new Flashpi(apiKey, baseUrl ? { baseUrl } : {})
   })
 
-  it('reads the API status', async () => {
-    await expect(flashpi.status.get()).resolves.toEqual({ status: 'operational' })
+  it("reads the API status and the SRI's availability per environment", async () => {
+    const status = await flashpi.status.get()
+    expect(status.status).toBe('operational')
+    for (const environment of [status.sri.test, status.sri.production]) {
+      expect(['operational', 'degraded', 'outage', 'unknown']).toContain(environment.status)
+    }
   })
 
   it('rejects an invalid invoice with field errors, in Spanish when asked', async () => {
