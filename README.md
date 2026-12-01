@@ -89,6 +89,18 @@ Todos devuelven el documento. Por defecto la respuesta llega enseguida con el es
 hasta 30 s con `waitTimeoutSeconds`) y devuelve `authorized`, `rejected` o `failed`; si el SRI
 tarda más, devuelve `processing` o `pending_sri` y el documento sigue su curso.
 
+`flashpi.status.get()`, que no necesita clave, dice si la API responde y, en `sri`, cómo están los
+servicios web del SRI en pruebas (`test`) y en producción (`production`), que Flashpi revisa cada
+minuto: `operational`, `degraded`, `outage` o `unknown`. Mientras el SRI no responde, Flashpi
+guarda los documentos y los reintenta.
+
+```ts
+const { sri } = await flashpi.status.get()
+if (sri.production.status === 'outage') {
+  console.log('El SRI de producción no responde desde', sri.production.since)
+}
+```
+
 ## Documentos
 
 ```ts
@@ -298,6 +310,11 @@ ni a sus establecimientos o puntos de emisión, ni renovar su firma: la API resp
 `live_key_required` y hace falta una clave de producción. Un certificado aceptado puede traer
 `warnings`: con `ruc_mismatch`, es un certificado de pruebas que no es del RUC del emisor y solo
 firma documentos de prueba.
+
+El titular de la firma está en `onboarding.certificate.holder`: muestra su `companyName` como la
+empresa (la razón social; `null` para una persona natural) y `jobTitle` como su cargo.
+`organization` es el campo O del certificado tal cual, y algunas entidades de certificación
+ponen ahí su propio nombre.
 
 ## Opciones
 
