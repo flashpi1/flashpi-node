@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.1](https://github.com/flashpi1/flashpi-node/compare/v0.4.0...v0.4.1) (2026-12-03)
+
+
+### Bug fixes
+
+* **types:** add the certificate and SRI rule error codes ([c8b71f9](https://github.com/flashpi1/flashpi-node/commit/c8b71f945d166571e08e1562b74a2fbc196bbd23))
+* **types:** the error codes of the SRI rules checked at issue ([e2914c4](https://github.com/flashpi1/flashpi-node/commit/e2914c4af1ae5b7d5aff33fc4331676e18b60c0d))
+
 ## [0.4.0](https://github.com/flashpi1/flashpi-node/compare/v0.3.3...v0.4.0) (2026-12-03)
 
 
