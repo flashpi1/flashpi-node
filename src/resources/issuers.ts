@@ -54,9 +54,9 @@ export class Issuers extends APIResource {
 
   /**
    * Deletes an issuer that has no documents and no certificates, with its establishments,
-   * emission points and issuer-scoped API keys. Otherwise 409 `resource_in_use`: certificates
-   * cannot be deleted, so an issuer that ever had a .p12 (one from `issuerOnboardings` too)
-   * stays.
+   * emission points and issuer-scoped API keys. Otherwise 409 `resource_in_use`: a deleted
+   * certificate still counts, since it keeps its public data, so an issuer that ever had a .p12
+   * (one from `issuerOnboardings` too) stays.
    */
   delete(issuerId: string, options?: RequestOptions): APIPromise<void> {
     return this._delete(pathOf`/v1/issuers/${issuerId}`, options)
@@ -201,5 +201,32 @@ export class Certificates extends APIResource {
 
   get(issuerId: string, certificateId: string, options?: RequestOptions): APIPromise<Certificate> {
     return this._get(pathOf`/v1/issuers/${issuerId}/certificates/${certificateId}`, options)
+  }
+
+  /**
+   * Deletes a certificate and returns it with status `deleted` and its `deletedAt`. Its .p12 and
+   * password are erased at once, every stored copy; it never signs again and its revocation is
+   * no longer checked. Its public data (subject, serial number, fingerprint, validity) stays, so
+   * the documents it signed stay explainable. Until another certificate is accepted, the issuer
+   * cannot sign: documents issued meanwhile end `failed` (`certificate_required`), so upload the
+   * new certificate first when you replace one. Raises `certificate.deleted`.
+   *
+   * Refused with a `ConflictError` `certificate_in_use` while documents are being signed with it
+   * or while it is still `processing`: try again in a few minutes. A certificate of both modes
+   * (`allModes`, from `issuerOnboardings`) of an issuer with live documents needs a live key
+   * (`PermissionDeniedError` `live_key_required`). A 503 `service_unavailable` means it is
+   * deleted but its .p12 could not be erased yet: the SDK retries it, and calling `delete()`
+   * again finishes it. Deleting a deleted certificate changes nothing.
+   */
+  delete(
+    issuerId: string,
+    certificateId: string,
+    options?: RequestOptions,
+  ): APIPromise<Certificate> {
+    return this._call({
+      method: 'DELETE',
+      path: pathOf`/v1/issuers/${issuerId}/certificates/${certificateId}`,
+      options,
+    })
   }
 }

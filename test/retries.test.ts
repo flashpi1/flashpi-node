@@ -361,6 +361,45 @@ describe('DELETE retried after a lost answer', () => {
   })
 })
 
+describe('deleting a certificate', () => {
+  const deleted = {
+    id: OTHER_ID,
+    issuerId: ID,
+    status: 'deleted',
+    deletedAt: '2026-12-02T15:04:05.000Z',
+  }
+
+  it('retries a 503 service_unavailable, which a second delete finishes', async () => {
+    const { flashpi, sent } = client([problem(503, 'service_unavailable'), json(deleted)])
+    const { value, error } = await settle(flashpi.issuers.certificates.delete(ID, OTHER_ID))
+    expect(error).toBeUndefined()
+    expect(value).toEqual(deleted)
+    expect(sent.map(({ method }) => method)).toEqual(['DELETE', 'DELETE'])
+  })
+
+  it('throws certificate_in_use as a ConflictError and live_key_required as a PermissionDeniedError, without retrying', async () => {
+    const { flashpi, sent } = client([
+      problem(409, 'certificate_in_use'),
+      problem(403, 'live_key_required'),
+    ])
+    const inUse = await settle(flashpi.issuers.certificates.delete(ID, OTHER_ID))
+    expect(inUse.error).toBeInstanceOf(ConflictError)
+    expect(inUse.error).toMatchObject({ status: 409, code: 'certificate_in_use' })
+    const liveKey = await settle(flashpi.issuers.certificates.delete(ID, OTHER_ID))
+    expect(liveKey.error).toBeInstanceOf(PermissionDeniedError)
+    expect(liveKey.error).toMatchObject({ status: 403, code: 'live_key_required' })
+    expect(sent).toHaveLength(2)
+  })
+
+  it('throws a 404 on a retry: a deleted certificate is still found, so the 404 is real', async () => {
+    const { flashpi, sent } = client([new TypeError('socket hang up'), problem(404, 'not_found')])
+    const { value, error } = await settle(flashpi.issuers.certificates.delete(ID, OTHER_ID))
+    expect(value).toBeUndefined()
+    expect(error).toBeInstanceOf(NotFoundError)
+    expect(sent).toHaveLength(2)
+  })
+})
+
 describe('cancelling', () => {
   it('rejects with the signal’s reason before sending', async () => {
     const { flashpi, sent } = client([json({})])

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   APIError,
+  type Certificate,
   type CertificateWarning,
   ConflictError,
   type CreateExport,
@@ -138,6 +139,12 @@ const cases: Case[] = [
     name: 'certificates.get',
     call: (f) => f.issuers.certificates.get(I, C),
     method: 'GET',
+    path: `/v1/issuers/${I}/certificates/${C}`,
+  },
+  {
+    name: 'certificates.delete',
+    call: (f) => f.issuers.certificates.delete(I, C),
+    method: 'DELETE',
     path: `/v1/issuers/${I}/certificates/${C}`,
   },
   {
@@ -342,11 +349,11 @@ describe('every operation', () => {
     expect(request?.headers.has('idempotency-key')).toBe(method === 'POST')
   })
 
-  it('covers the 49 operations of the API', () => {
+  it('covers the 50 operations of the API', () => {
     // certificates.upload, issuerOnboardings.create, documents.xml and documents.pdf have
     // their own tests below.
     const operations = new Set(cases.map(({ method, path }) => `${method} ${path}`))
-    expect(operations.size + 4).toBe(49)
+    expect(operations.size + 4).toBe(50)
   })
 })
 
@@ -487,6 +494,36 @@ describe('certificates', () => {
     expect(certificate.warnings.map(({ code }) => code)).toEqual(['ruc_mismatch'])
     const clean = await flashpi.issuers.certificates.get(I, C)
     expect(clean.warnings).toEqual([])
+  })
+
+  it('deletes a certificate and returns it with status deleted and deletedAt', async () => {
+    const deleted = {
+      id: C,
+      issuerId: I,
+      environment: 'test',
+      allModes: false,
+      status: 'deleted',
+      usable: false,
+      serialNumber: '4f2a9c01',
+      sha256Fingerprint: '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08',
+      rejection: null,
+      warnings: [],
+      deletedAt: '2026-12-02T15:04:05.000Z',
+    } satisfies Partial<Certificate>
+    const { flashpi, sent } = client([json(deleted), json({ ...deleted, deletedAt: null })])
+    const certificate = await flashpi.issuers.certificates.delete(I, C)
+    expect(certificate).toEqual(deleted)
+    expect(certificate.status).toBe('deleted')
+    expect(certificate.usable).toBe(false)
+    expect(certificate.deletedAt).toBe('2026-12-02T15:04:05.000Z')
+    const request = sent[0]
+    expect(request?.method).toBe('DELETE')
+    expect(request?.url.pathname).toBe(`/v1/issuers/${I}/certificates/${C}`)
+    expect(request?.body).toBeUndefined()
+    expect(request?.headers.has('idempotency-key')).toBe(false)
+    // A certificate that is not deleted has a null deletedAt.
+    const read = await flashpi.issuers.certificates.delete(I, C)
+    expect(read.deletedAt).toBeNull()
   })
 })
 
