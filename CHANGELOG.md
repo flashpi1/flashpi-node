@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.0](https://github.com/flashpi1/flashpi-node/compare/v0.3.3...v0.4.0) (2026-12-03)
+
+
+### Features
+
+* bulk exports and certificate deletion ([a17ca1c](https://github.com/flashpi1/flashpi-node/commit/a17ca1c31986bfe83d552ee87b5ef2fdd3b4d0c9))
+* **certificates:** add issuers.certificates.delete() ([5306f86](https://github.com/flashpi1/flashpi-node/commit/5306f8636762720efa61202aa875f356a30af27f))
+* **exports:** add flashpi.exports for bulk exports of documents ([b29d06f](https://github.com/flashpi1/flashpi-node/commit/b29d06f0ba8f09fde6d32e9d1126ab3060b8900a))
+
 ## [0.3.3](https://github.com/flashpi1/flashpi-node/compare/v0.3.2...v0.3.3) (2026-12-01)
 
 
