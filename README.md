@@ -5,8 +5,9 @@ Ecuador, para Node.js y TypeScript.
 
 [English](README.en.md)
 
-- Las 45 operaciones de la API: los seis comprobantes, documentos (XML, RIDE en PDF, correo),
-  emisores con establecimientos, puntos de emisión y certificados .p12, webhooks y eventos.
+- Las 50 operaciones de la API: los seis comprobantes, documentos (XML, RIDE en PDF, correo),
+  exportaciones en ZIP, emisores con establecimientos, puntos de emisión y certificados .p12,
+  webhooks y eventos.
 - Tipos de TypeScript generados del documento OpenAPI de la API.
 - Reintentos seguros: cada emisión lleva un `Idempotency-Key`, así un reintento nunca emite dos
   veces.
@@ -160,6 +161,7 @@ try {
 | `PermissionDeniedError`    | 403    | `key_read_only`, `key_scope_mismatch`, `ip_not_allowed`, `live_key_required`, `credits_frozen` |
 | `NotFoundError`            | 404    | `not_found`                                                                                    |
 | `ConflictError`            | 409    | `sequential_already_used`, `ride_not_available`, `webhook_endpoint_limit_reached`              |
+| `APIError`                 | 410    | `export_expired`                                                                               |
 | `UnprocessableEntityError` | 422    | `validation_failed`, `total_mismatch`                                                          |
 | `RateLimitError`           | 429    | `demo_issuer_quota_exceeded`, `account_email_limit_reached`                                    |
 | `InternalServerError`      | 5xx    | `internal_error`                                                                               |
@@ -260,6 +262,49 @@ una rotación del secreto, Flashpi firma con el nuevo y el anterior, así que cu
 sirve. Si el endpoint usa el modo `thin` (sin `data`), usa `unwrapWebhook<ThinWebhookEvent>(...)`
 y pide el evento con `flashpi.events.get(event.id)`.
 
+## Exportar documentos
+
+Una exportación junta en un ZIP los documentos de un emisor emitidos entre dos fechas: el XML
+autorizado y el RIDE (PDF) de cada documento autorizado, más un `index.csv` con todos los
+documentos de esas fechas en cualquier estado. Las fechas son días calendario en Ecuador
+(`YYYY-MM-DD`), ambas incluidas, de hasta un año y ninguna después de hoy. Una clave de pruebas
+exporta los documentos de prueba y una de producción los reales. Las exportaciones son gratis: no
+usan créditos.
+
+```ts
+const created = await flashpi.exports.create({
+  issuerId: '<id del emisor>',
+  issueDateFrom: '2026-11-01',
+  issueDateTo: '2026-11-30',
+})
+console.log(created.status) // 'queued'
+```
+
+Flashpi arma el ZIP en segundo plano (`queued`, luego `processing`) y termina en `completed` o
+`failed`. Para saber cuándo está listo, suscribe tu endpoint a los eventos `export.completed` y
+`export.failed`, cuyo `event.data` es la exportación, o consúltala con
+`flashpi.exports.get(created.id)`. Cada emisor tiene una sola exportación en curso por modo
+(`ConflictError` con `export_in_progress`). `flashpi.exports.list({ issuerId, status })` las
+lista, de la más nueva a la más antigua.
+
+Cuando está `completed`, pide el enlace y descarga el ZIP con una petición aparte **sin** el
+header `Authorization`: el enlace lleva su propia firma, y tu clave de API nunca debe llegar al
+almacenamiento.
+
+```ts
+import { writeFile } from 'node:fs/promises'
+
+const link = await flashpi.exports.downloadLink(created.id) // { url, expiresAt, filename }
+const response = await fetch(link.url) // sin Authorization
+if (!response.ok || !response.body) throw new Error(`Descarga fallida: ${response.status}`)
+await writeFile(link.filename, response.body) // guarda el ZIP a medida que llega
+```
+
+El enlace dura 5 minutos (una descarga que ya empezó termina): no lo guardes; pide otro con
+`downloadLink()` cada vez que lo necesites. El ZIP se guarda 7 días. Antes de que la exportación
+esté `completed`, o si falló, la respuesta es un `ConflictError` con `export_not_ready`; cuando el
+ZIP ya se borró, un `APIError` 410 con `export_expired`: crea otra exportación.
+
 ## Emisores y certificados
 
 Estas operaciones necesitan una clave de toda la cuenta con acceso de lectura y escritura.
@@ -315,6 +360,24 @@ ni a sus establecimientos o puntos de emisión, ni renovar su firma: la API resp
 `live_key_required` y hace falta una clave de producción. Un certificado aceptado puede traer
 `warnings`: con `ruc_mismatch`, es un certificado de pruebas que no es del RUC del emisor y solo
 firma documentos de prueba.
+
+Para **eliminar un certificado** que Flashpi ya no debe guardar (una firma que reemplazaste o una
+que subiste por error):
+
+```ts
+const certificate = await flashpi.issuers.certificates.delete(issuer.id, certificateId)
+console.log(certificate.status, certificate.deletedAt) // 'deleted' y desde cuándo
+```
+
+Su .p12 y su contraseña se borran al instante y nunca vuelve a firmar; sus datos públicos se
+quedan, para explicar los documentos que firmó. Hasta que otro certificado sea aceptado, el emisor
+no puede firmar: si reemplazas una firma, sube la nueva primero. Mientras se firman documentos con
+él, o mientras sigue `processing`, la respuesta es un `ConflictError` con `certificate_in_use`
+(prueba de nuevo en unos minutos). Un certificado de pruebas y producción a la vez (`allModes`) de
+un emisor con documentos de producción solo se elimina con una clave de producción
+(`live_key_required`). Un 503 `service_unavailable` quiere decir que el certificado ya está
+eliminado pero falta borrar su .p12: el SDK lo reintenta, y llamar otra vez a `delete()` lo
+termina. Eliminar uno ya eliminado no cambia nada. Flashpi envía el evento `certificate.deleted`.
 
 El titular de la firma está en `onboarding.certificate.holder`: muestra su `companyName` como la
 empresa (la razón social; `null` para una persona natural) y `jobTitle` como su cargo.

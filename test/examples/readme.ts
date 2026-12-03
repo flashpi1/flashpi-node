@@ -17,6 +17,7 @@ import {
 
 declare const order: { id: string }
 declare const id: string
+declare const certificateId: string
 declare const request: Request
 declare const env: { FLASHPI_WEBHOOK_SECRET: string }
 
@@ -145,6 +146,9 @@ export async function issuers(flashpi: Flashpi): Promise<void> {
     file: await readFile('firma-nueva.p12'),
     password: process.env.P12_PASSWORD ?? '',
   })
+
+  const certificate = await flashpi.issuers.certificates.delete(issuer.id, certificateId)
+  console.log(certificate.status, certificate.deletedAt)
 }
 
 export async function retryLater(
@@ -196,4 +200,23 @@ export async function fetchWebhook(flashpi: Flashpi): Promise<void> {
   const thin = await unwrapWebhook<ThinWebhookEvent>('', request.headers, '')
   const full = await flashpi.events.get(thin.id)
   console.log(full.type)
+}
+
+export async function exportDocuments(flashpi: Flashpi): Promise<void> {
+  const created = await flashpi.exports.create({
+    issuerId: '<id>',
+    issueDateFrom: '2026-11-01',
+    issueDateTo: '2026-11-30',
+  })
+  console.log(created.status)
+  const current = await flashpi.exports.get(created.id)
+  console.log(current.processedCount, current.documentCount)
+  for await (const listed of flashpi.exports.list({ issuerId: '<id>', status: 'completed' })) {
+    console.log(listed.id)
+  }
+
+  const link = await flashpi.exports.downloadLink(created.id)
+  const response = await fetch(link.url)
+  if (!response.ok || !response.body) throw new Error(`Descarga fallida: ${response.status}`)
+  await writeFile(link.filename, response.body)
 }
