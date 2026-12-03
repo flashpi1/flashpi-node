@@ -226,8 +226,9 @@ export class HttpClient {
         return spec.recoverDocument(documentId, readOptions)
       }
     }
-    // A DELETE retried after a lost answer finds the resource already gone.
-    if (spec.method === 'DELETE' && failure.status === 404) {
+    // A DELETE retried after a lost answer finds the resource already gone. Not one that
+    // answers with the resource (a certificate stays readable once deleted): its 404 is real.
+    if (spec.method === 'DELETE' && spec.responseType === 'none' && failure.status === 404) {
       return {
         data: undefined as T,
         response: new Response(null, { status: 204, headers: failure.headers }),

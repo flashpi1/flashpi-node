@@ -10,6 +10,7 @@ import type {
   DocumentEvent,
   Event as ApiEvent,
   EventThin,
+  ExportEvent,
   WebhookEndpointVerificationEvent,
   operations,
 } from './generated/openapi'
@@ -27,6 +28,7 @@ export type {
   CreateDebitNote,
   CreateEmissionPoint,
   CreateEstablishment,
+  CreateExport,
   CreateInvoice,
   CreateIssuer,
   CreatePurchaseSettlement,
@@ -57,6 +59,9 @@ export type {
   ErrorCode,
   Establishment,
   EventThin,
+  Export,
+  ExportDownload,
+  ExportEvent,
   FieldErrorCode,
   Issuer,
   IssuerBranding,
@@ -120,7 +125,8 @@ export type DocumentStatus = Document['status']
 
 /**
  * An event, as `events.get()` returns it and webhooks deliver it: a DocumentEvent,
- * CertificateEvent or AccountEvent (the API's discriminated union). Narrow it on `type`:
+ * CertificateEvent, AccountEvent or ExportEvent (the API's discriminated union). Narrow it on
+ * `type`:
  *
  * ```ts
  * if (event.type === 'invoice.authorized') console.log(event.data.accessKey)
@@ -134,11 +140,17 @@ export type EventType = Event['type']
 /** Events about a document: its tax outcome (`invoice.authorized`, ...), RIDE and email. */
 export type DocumentEventType = DocumentEvent['type']
 
-/** Events about a .p12 certificate (`certificate.verified`, `certificate.revoked`, ...). */
+/**
+ * Events about a .p12 certificate (`certificate.verified`, `certificate.revoked`,
+ * `certificate.deleted`, ...).
+ */
 export type CertificateEventType = CertificateEvent['type']
 
 /** Events about the account's email sending (`account.email_paused`, `account.email_resumed`). */
 export type AccountEventType = AccountEvent['type']
+
+/** Events about a bulk export (`export.completed`, `export.failed`); `data` is the Export. */
+export type ExportEventType = ExportEvent['type']
 
 /** The body of a webhook endpoint in thin mode: the event without `data` (the API's EventThin). */
 export type ThinEvent = EventThin
@@ -172,6 +184,8 @@ export type EmissionPointListParams = QueryOf<'emissionPointsList'>
 export type CertificateListParams = QueryOf<'certificatesList'>
 /** Paging of `webhookEndpoints.list()`. */
 export type WebhookEndpointListParams = QueryOf<'webhookEndpointsList'>
+/** Filters of `exports.list()`: by issuer and status. */
+export type ExportListParams = QueryOf<'exportsList'>
 
 /** A .p12 certificate file and its password, for `issuers.certificates.upload()` and `issuerOnboardings.create()`. */
 export interface CertificateUpload {

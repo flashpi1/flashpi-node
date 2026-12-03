@@ -18,6 +18,7 @@ import type {
   Withholdings,
 } from './resources/documents'
 import { Events } from './resources/events'
+import { Exports } from './resources/exports'
 import { IssuerOnboardings } from './resources/issuer-onboardings'
 import { Issuers } from './resources/issuers'
 import { Status } from './resources/status'
@@ -102,8 +103,10 @@ export class Flashpi {
   readonly issuerOnboardings: IssuerOnboardings
   /** The URLs Flashpi sends events to. */
   readonly webhookEndpoints: WebhookEndpoints
-  /** Events of documents, certificates and email sending. */
+  /** Events of documents, certificates, email sending and exports. */
   readonly events: Events
+  /** Bulk exports of an issuer's documents: a ZIP with their XML, RIDE and an index.csv. */
+  readonly exports: Exports
   /** The API's status and the SRI's availability per environment. */
   readonly status: Status
   /** Verify the signature of webhooks you receive. */
@@ -161,6 +164,7 @@ export class Flashpi {
     this.issuerOnboardings = new IssuerOnboardings(http)
     this.webhookEndpoints = new WebhookEndpoints(http)
     this.events = new Events(http)
+    this.exports = new Exports(http)
     this.status = new Status(http)
     this.webhooks = new Webhooks()
   }

@@ -10,13 +10,23 @@ import type {
   ApiErrorCode,
   ApiFieldErrorCode,
   Certificate,
+  CertificateEventType,
   CertificateWarning,
   ClientOptions,
+  CreateExport,
+  CreateWebhookEndpoint,
   Document,
   DocumentFailure,
   DocumentPayment,
   ErrorCode,
   Event,
+  EventListParams,
+  EventType,
+  Export,
+  ExportDownload,
+  ExportEvent,
+  ExportEventType,
+  ExportListParams,
   FieldErrorCode,
   HeadersLike,
   IssuerOnboarding,
@@ -27,6 +37,9 @@ import type {
   SriStatus,
   Status,
   ThinEvent,
+  WebhookDeliveryListParams,
+  WebhookEndpoint,
+  WebhookEvent,
   WithholdingPayment,
 } from '../src'
 
@@ -66,6 +79,60 @@ describe('public types', () => {
     >()
   })
 
+  it('knows the error codes of exports and of deleting a certificate', () => {
+    expectTypeOf<
+      'certificate_in_use' | 'export_in_progress' | 'export_not_ready' | 'export_expired'
+    >().toExtend<ErrorCode>()
+  })
+
+  it('types a deleted certificate', () => {
+    expectTypeOf<'deleted'>().toExtend<Certificate['status']>()
+    expectTypeOf<Certificate['deletedAt']>().toEqualTypeOf<string | null>()
+  })
+
+  it('types an export, its download link and its filters', () => {
+    expectTypeOf<CreateExport>().toEqualTypeOf<{
+      issuerId: string
+      issueDateFrom: string
+      issueDateTo: string
+    }>()
+    expectTypeOf<Export['status']>().toEqualTypeOf<
+      'queued' | 'processing' | 'completed' | 'failed' | 'expired'
+    >()
+    expectTypeOf<Export['environment']>().toEqualTypeOf<'test' | 'live'>()
+    expectTypeOf<Export['processedCount']>().toEqualTypeOf<number>()
+    expectTypeOf<Export['documentCount']>().toEqualTypeOf<number | null>()
+    expectTypeOf<Export['sizeBytes']>().toEqualTypeOf<number | null>()
+    expectTypeOf<Export['failureCode']>().toEqualTypeOf<string | null>()
+    expectTypeOf<Export['expiresAt']>().toEqualTypeOf<string | null>()
+    expectTypeOf<ExportDownload>().toEqualTypeOf<{
+      url: string
+      expiresAt: string
+      filename: string
+    }>()
+    expectTypeOf<ExportListParams>().toEqualTypeOf<{
+      cursor?: string
+      issuerId?: string
+      limit?: number
+      status?: Export['status']
+    }>()
+  })
+
+  it('knows the export events and certificate.deleted everywhere events are named', () => {
+    expectTypeOf<ExportEventType>().toEqualTypeOf<'export.completed' | 'export.failed'>()
+    expectTypeOf<ExportEvent['data']>().toEqualTypeOf<Export>()
+    expectTypeOf<ExportEvent>().toExtend<Event>()
+    expectTypeOf<'certificate.deleted'>().toExtend<CertificateEventType>()
+    type Added = 'certificate.deleted' | 'export.completed' | 'export.failed'
+    expectTypeOf<Added>().toExtend<EventType>()
+    expectTypeOf<Added>().toExtend<ThinEvent['type']>()
+    expectTypeOf<Added>().toExtend<WebhookEvent['type']>()
+    expectTypeOf<Added>().toExtend<NonNullable<EventListParams['type']>>()
+    expectTypeOf<Added>().toExtend<NonNullable<WebhookDeliveryListParams['eventType']>>()
+    expectTypeOf<Added>().toExtend<WebhookEndpoint['enabledEvents'][number]>()
+    expectTypeOf<Added>().toExtend<NonNullable<CreateWebhookEndpoint['enabledEvents']>[number]>()
+  })
+
   it("types the certificate holder's company and job title", () => {
     type Holder = NonNullable<IssuerOnboarding['certificate']>['holder']
     expectTypeOf<Holder>().toEqualTypeOf<IssuerOnboardingHolder>()
@@ -100,6 +167,10 @@ describe('public types', () => {
       if (event.type === 'account.email_resumed') {
         expectTypeOf(event.data).toEqualTypeOf<AccountEmailSending>()
       }
+      if (event.type === 'certificate.deleted') {
+        expectTypeOf(event.data).toEqualTypeOf<Certificate>()
+      }
+      if (event.type === 'export.failed') expectTypeOf(event.data).toEqualTypeOf<Export>()
     }
     expectTypeOf<ThinEvent>().not.toHaveProperty('data')
   })

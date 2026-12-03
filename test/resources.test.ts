@@ -1,9 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  APIError,
+  type Certificate,
   type CertificateWarning,
   ConflictError,
+  type CreateExport,
   type CreateInvoice,
+  type Export,
+  type ExportDownload,
+  type ExportListParams,
   type Flashpi,
   type IssuerOnboardingHolder,
   type SriEnvironmentStatus,
@@ -19,6 +25,7 @@ const D = 'doc_1'
 const W = 'whe_1'
 const L = 'del_1'
 const V = 'evt_1'
+const X = 'exp_1'
 
 interface Case {
   name: string
@@ -132,6 +139,12 @@ const cases: Case[] = [
     name: 'certificates.get',
     call: (f) => f.issuers.certificates.get(I, C),
     method: 'GET',
+    path: `/v1/issuers/${I}/certificates/${C}`,
+  },
+  {
+    name: 'certificates.delete',
+    call: (f) => f.issuers.certificates.delete(I, C),
+    method: 'DELETE',
     path: `/v1/issuers/${I}/certificates/${C}`,
   },
   {
@@ -295,6 +308,29 @@ const cases: Case[] = [
     reply: page([]),
   },
   { name: 'events.get', call: (f) => f.events.get(V), method: 'GET', path: `/v1/events/${V}` },
+  {
+    name: 'exports.create',
+    call: (f) =>
+      f.exports.create({ issuerId: I, issueDateFrom: '2026-11-01', issueDateTo: '2026-11-30' }),
+    method: 'POST',
+    path: '/v1/exports',
+    body: { issuerId: I, issueDateFrom: '2026-11-01', issueDateTo: '2026-11-30' },
+    reply: json({}, 202),
+  },
+  {
+    name: 'exports.list',
+    call: (f) => f.exports.list(),
+    method: 'GET',
+    path: '/v1/exports',
+    reply: page([]),
+  },
+  { name: 'exports.get', call: (f) => f.exports.get(X), method: 'GET', path: `/v1/exports/${X}` },
+  {
+    name: 'exports.downloadLink',
+    call: (f) => f.exports.downloadLink(X),
+    method: 'GET',
+    path: `/v1/exports/${X}/download`,
+  },
 ]
 
 describe('every operation', () => {
@@ -313,11 +349,11 @@ describe('every operation', () => {
     expect(request?.headers.has('idempotency-key')).toBe(method === 'POST')
   })
 
-  it('covers the 45 operations of the API', () => {
+  it('covers the 50 operations of the API', () => {
     // certificates.upload, issuerOnboardings.create, documents.xml and documents.pdf have
     // their own tests below.
     const operations = new Set(cases.map(({ method, path }) => `${method} ${path}`))
-    expect(operations.size + 4).toBe(45)
+    expect(operations.size + 4).toBe(50)
   })
 })
 
@@ -459,6 +495,36 @@ describe('certificates', () => {
     const clean = await flashpi.issuers.certificates.get(I, C)
     expect(clean.warnings).toEqual([])
   })
+
+  it('deletes a certificate and returns it with status deleted and deletedAt', async () => {
+    const deleted = {
+      id: C,
+      issuerId: I,
+      environment: 'test',
+      allModes: false,
+      status: 'deleted',
+      usable: false,
+      serialNumber: '4f2a9c01',
+      sha256Fingerprint: '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08',
+      rejection: null,
+      warnings: [],
+      deletedAt: '2026-12-02T15:04:05.000Z',
+    } satisfies Partial<Certificate>
+    const { flashpi, sent } = client([json(deleted), json({ ...deleted, deletedAt: null })])
+    const certificate = await flashpi.issuers.certificates.delete(I, C)
+    expect(certificate).toEqual(deleted)
+    expect(certificate.status).toBe('deleted')
+    expect(certificate.usable).toBe(false)
+    expect(certificate.deletedAt).toBe('2026-12-02T15:04:05.000Z')
+    const request = sent[0]
+    expect(request?.method).toBe('DELETE')
+    expect(request?.url.pathname).toBe(`/v1/issuers/${I}/certificates/${C}`)
+    expect(request?.body).toBeUndefined()
+    expect(request?.headers.has('idempotency-key')).toBe(false)
+    // A certificate that is not deleted has a null deletedAt.
+    const read = await flashpi.issuers.certificates.delete(I, C)
+    expect(read.deletedAt).toBeNull()
+  })
 })
 
 describe('issuer onboardings', () => {
@@ -520,6 +586,159 @@ describe('status', () => {
     expect(status.sri.production.status).toBe('outage')
     const starting = await flashpi.status.get()
     expect(starting.sri.production).toEqual(unknown)
+  })
+})
+
+describe('exports', () => {
+  const queued: Export = {
+    id: X,
+    issuerId: I,
+    environment: 'live',
+    status: 'queued',
+    issueDateFrom: '2026-11-01',
+    issueDateTo: '2026-11-30',
+    documentCount: null,
+    processedCount: 0,
+    xmlCount: null,
+    pdfCount: null,
+    sizeBytes: null,
+    failureCode: null,
+    createdAt: '2026-12-02T15:04:11.218Z',
+    startedAt: null,
+    completedAt: null,
+    expiresAt: null,
+  }
+  const completed: Export = {
+    ...queued,
+    status: 'completed',
+    documentCount: 152,
+    processedCount: 152,
+    xmlCount: 150,
+    pdfCount: 149,
+    sizeBytes: 4_821_337,
+    startedAt: '2026-12-02T15:04:12.000Z',
+    completedAt: '2026-12-02T15:05:40.000Z',
+    expiresAt: '2026-12-09T15:05:40.000Z',
+  }
+
+  it('creates an export with an Idempotency-Key and returns the queued export of the 202', async () => {
+    const { flashpi, sent } = client([json(queued, 202), json(queued, 202)])
+    const body: CreateExport = {
+      issuerId: I,
+      issueDateFrom: '2026-11-01',
+      issueDateTo: '2026-11-30',
+    }
+    const created = await flashpi.exports.create(body)
+    expect(created).toEqual(queued)
+    expect(created.documentCount).toBeNull()
+    expect(created.expiresAt).toBeNull()
+    const request = sent[0]
+    expect(request?.method).toBe('POST')
+    expect(request?.url.pathname).toBe('/v1/exports')
+    expect(request?.headers.get('content-type')).toBe('application/json')
+    expect(sentJson(request)).toEqual(body)
+    expect(request?.headers.get('idempotency-key')).toMatch(/^[0-9a-f-]{36}$/)
+
+    await flashpi.exports.create(body, { idempotencyKey: 'export-2026-11' })
+    expect(sent[1]?.headers.get('idempotency-key')).toBe('export-2026-11')
+  })
+
+  it('keeps the Idempotency-Key on a retry of create', async () => {
+    vi.useFakeTimers()
+    const { flashpi, sent } = client([problem(500, 'internal_error'), json(queued, 202)])
+    const result = Promise.resolve(
+      flashpi.exports.create({
+        issuerId: I,
+        issueDateFrom: '2026-11-01',
+        issueDateTo: '2026-11-30',
+      }),
+    )
+    await vi.runAllTimersAsync()
+    await expect(result).resolves.toEqual(queued)
+    vi.useRealTimers()
+    expect(sent).toHaveLength(2)
+    expect(sent[0]?.headers.get('idempotency-key')).toBe(sent[1]?.headers.get('idempotency-key'))
+  })
+
+  it('lists exports by issuer and status, page after page', async () => {
+    const { flashpi, sent } = client([page([completed], 'c1'), page([queued])])
+    const params: ExportListParams = { issuerId: I, status: 'completed', limit: 1 }
+    const statuses: string[] = []
+    for await (const listed of flashpi.exports.list(params)) statuses.push(listed.status)
+    expect(statuses).toEqual(['completed', 'queued'])
+    expect(sent.map((request) => request.url.pathname)).toEqual(['/v1/exports', '/v1/exports'])
+    expect(sent.map((request) => request.url.search)).toEqual([
+      `?issuerId=${I}&status=completed&limit=1`,
+      `?issuerId=${I}&status=completed&limit=1&cursor=c1`,
+    ])
+  })
+
+  it('reads a completed export, a failed one and a status this version does not know', async () => {
+    const failed = { ...queued, status: 'failed', failureCode: 'build_failed' }
+    const { flashpi } = client([
+      json(completed),
+      json(failed),
+      json({ ...queued, status: 'archived' }),
+    ])
+    const ready = await flashpi.exports.get(X)
+    expect(ready).toEqual(completed)
+    expect(ready.sizeBytes).toBe(4_821_337)
+    expect(ready.pdfCount).toBe(149)
+    const broken = await flashpi.exports.get(X)
+    expect(broken.status).toBe('failed')
+    expect(broken.failureCode).toBe('build_failed')
+    // The API may add statuses: the SDK passes them through untouched.
+    const unknown = await flashpi.exports.get(X)
+    expect(unknown.status as string).toBe('archived')
+  })
+
+  it('returns the download link only, without fetching the ZIP', async () => {
+    const link: ExportDownload = {
+      url: 'https://flashpi-exports.s3.us-east-1.amazonaws.com/live/x.zip?X-Amz-Signature=abc',
+      expiresAt: '2026-12-02T15:14:02.000Z',
+      filename: 'flashpi-export-1790000000001-2026-11-01-2026-11-30.zip',
+    }
+    const { flashpi, sent } = client([json(link)])
+    await expect(flashpi.exports.downloadLink(X)).resolves.toEqual(link)
+    expect(sent).toHaveLength(1)
+    expect(sent[0]?.url.pathname).toBe(`/v1/exports/${X}/download`)
+    expect(sent[0]?.url.host).toBe('api.flashpi.com.ec')
+  })
+
+  it('throws export_in_progress and export_not_ready as a ConflictError, without retrying', async () => {
+    const { flashpi, sent } = client([
+      problem(409, 'export_in_progress'),
+      problem(409, 'export_not_ready'),
+    ])
+    const inProgress: unknown = await flashpi.exports
+      .create({ issuerId: I, issueDateFrom: '2026-11-01', issueDateTo: '2026-11-30' })
+      .then(null, (reason: unknown) => reason)
+    expect(inProgress).toBeInstanceOf(ConflictError)
+    expect(inProgress).toMatchObject({ status: 409, code: 'export_in_progress' })
+    const notReady: unknown = await flashpi.exports
+      .downloadLink(X)
+      .then(null, (reason: unknown) => reason)
+    expect(notReady).toBeInstanceOf(ConflictError)
+    expect(notReady).toMatchObject({ status: 409, code: 'export_not_ready' })
+    expect(sent).toHaveLength(2)
+  })
+
+  it('throws export_expired as an APIError with status 410, without retrying', async () => {
+    const { flashpi, sent } = client([problem(410, 'export_expired')])
+    const error: unknown = await flashpi.exports
+      .downloadLink(X)
+      .then(null, (reason: unknown) => reason)
+    expect(error).toBeInstanceOf(APIError)
+    expect(error).not.toBeInstanceOf(ConflictError)
+    expect(error).toMatchObject({ status: 410, code: 'export_expired' })
+    expect(sent).toHaveLength(1)
+  })
+
+  it('refuses an empty export id before sending', () => {
+    const { flashpi, sent } = client([])
+    expect(() => flashpi.exports.get('')).toThrow(/Missing id/)
+    expect(() => flashpi.exports.downloadLink('..')).toThrow(/Invalid id/)
+    expect(sent).toHaveLength(0)
   })
 })
 

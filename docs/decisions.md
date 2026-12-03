@@ -3,6 +3,25 @@
 Settled decisions about @flashpi/node, newest first. Each one was taken with the Flashpi
 product owner.
 
+## 2026-12-02: bulk exports and certificate deletion
+
+The API added bulk exports (`/v1/exports`) and `DELETE /v1/issuers/{issuerId}/certificates/{id}`.
+The owner decided, for every SDK:
+
+- **The download method only returns the link.** `exports.downloadLink(exportId)` returns
+  `{ url, expiresAt, filename }` exactly as the API does; no method fetches the ZIP. The READMEs
+  show how to fetch `url` with a plain `fetch` and **no** Authorization header (the storage
+  refuses a request with two kinds of authentication, and the API key must never reach it), and
+  that the link lasts 5 minutes, so a new one is asked for whenever needed.
+- **No helper that waits for an export.** The READMEs point to the `export.completed` and
+  `export.failed` webhook events, or to `exports.get()`.
+- **Deleting a certificate returns the deleted Certificate** (status `deleted`, `deletedAt`), as
+  the API's 200 does, unlike the other deletes, which return nothing.
+
+So that a DELETE with a body never resolves to `undefined`, the rule that a DELETE retried after
+a lost answer counts a 404 as done now applies only to the deletes that answer with no body. A
+deleted certificate is still found, so a 404 on its retry is a real `NotFoundError`.
+
 ## 2026-11-27: Dependabot keeps TypeScript 6 and @types/node 22
 
 Dependabot's development group (#21) bumped TypeScript to 7.0 and @types/node to 26, and its CI

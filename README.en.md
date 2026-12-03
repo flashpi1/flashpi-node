@@ -5,8 +5,9 @@ invoicing API for Ecuador's SRI.
 
 [Español](README.md)
 
-- The 45 operations of the API: the six document types, documents (XML, RIDE PDF, email),
-  issuers with establishments, emission points and .p12 certificates, webhooks and events.
+- The 50 operations of the API: the six document types, documents (XML, RIDE PDF, email),
+  ZIP exports, issuers with establishments, emission points and .p12 certificates, webhooks and
+  events.
 - TypeScript types generated from the API's OpenAPI document.
 - Safe retries: every issuing request carries an `Idempotency-Key`, so a retry never issues a
   document twice.
@@ -159,6 +160,7 @@ try {
 | `PermissionDeniedError`    | 403    | `key_read_only`, `key_scope_mismatch`, `ip_not_allowed`, `live_key_required`, `credits_frozen` |
 | `NotFoundError`            | 404    | `not_found`                                                                                    |
 | `ConflictError`            | 409    | `sequential_already_used`, `ride_not_available`, `webhook_endpoint_limit_reached`              |
+| `APIError`                 | 410    | `export_expired`                                                                               |
 | `UnprocessableEntityError` | 422    | `validation_failed`, `total_mismatch`                                                          |
 | `RateLimitError`           | 429    | `demo_issuer_quota_exceeded`, `account_email_limit_reached`                                    |
 | `InternalServerError`      | 5xx    | `internal_error`                                                                               |
@@ -258,6 +260,48 @@ Flashpi signs with both the new and the previous secret, so either works. If the
 `thin` mode (no `data`), use `unwrapWebhook<ThinWebhookEvent>(...)` and fetch the event with
 `flashpi.events.get(event.id)`.
 
+## Exporting documents
+
+An export gathers one issuer's documents issued between two dates into a ZIP: the authorized XML
+and the RIDE (PDF) of each authorized document, plus an `index.csv` of every document of those
+dates in any status. The dates are calendar days in Ecuador (`YYYY-MM-DD`), both included, up to
+one year apart and none after today. A test key exports test documents and a live key live ones.
+Exports are free: they use no credits.
+
+```ts
+const created = await flashpi.exports.create({
+  issuerId: '<your issuer id>',
+  issueDateFrom: '2026-11-01',
+  issueDateTo: '2026-11-30',
+})
+console.log(created.status) // 'queued'
+```
+
+Flashpi builds the ZIP in the background (`queued`, then `processing`) and ends `completed` or
+`failed`. To know when it is ready, subscribe your endpoint to the `export.completed` and
+`export.failed` events, whose `event.data` is the export, or read it with
+`flashpi.exports.get(created.id)`. Each issuer has one export in progress per mode at a time (a
+`ConflictError` with `export_in_progress`). `flashpi.exports.list({ issuerId, status })` lists
+them, newest first.
+
+Once it is `completed`, ask for its link and download the ZIP with a separate request **without**
+the `Authorization` header: the link carries its own signature, and your API key must never reach
+the storage.
+
+```ts
+import { writeFile } from 'node:fs/promises'
+
+const link = await flashpi.exports.downloadLink(created.id) // { url, expiresAt, filename }
+const response = await fetch(link.url) // no Authorization
+if (!response.ok || !response.body) throw new Error(`Download failed: ${response.status}`)
+await writeFile(link.filename, response.body) // writes the ZIP as it arrives
+```
+
+The link works for 5 minutes (a download that started finishes): do not store it; ask for a new
+one with `downloadLink()` whenever you need it. The ZIP is kept 7 days. Before the export is
+`completed`, or after it failed, the answer is a `ConflictError` with `export_not_ready`; once the
+ZIP is deleted, a 410 `APIError` with `export_expired`: create another export.
+
 ## Issuers and certificates
 
 These operations need an account-wide key with read and write access.
@@ -312,6 +356,24 @@ Once an issuer has live documents, a test key can no longer change it, its estab
 emission points, nor renew its signature: the API answers 403 `live_key_required`, and a live key
 is needed. An accepted certificate may carry `warnings`: with `ruc_mismatch`, it is a test
 certificate that is not for the issuer's RUC, and it signs test documents only.
+
+To **delete a certificate** Flashpi should no longer keep (a signature you replaced, or one
+uploaded by mistake):
+
+```ts
+const certificate = await flashpi.issuers.certificates.delete(issuer.id, certificateId)
+console.log(certificate.status, certificate.deletedAt) // 'deleted' and since when
+```
+
+Its .p12 and password are erased at once and it never signs again; its public data stays, so the
+documents it signed stay explainable. Until another certificate is accepted, the issuer cannot
+sign: when you replace a signature, upload the new one first. While documents are being signed
+with it, or while it is still `processing`, the answer is a `ConflictError` with
+`certificate_in_use` (try again in a few minutes). A certificate of both test and live
+(`allModes`) of an issuer with live documents can only be deleted with a live key
+(`live_key_required`). A 503 `service_unavailable` means the certificate is deleted but its .p12
+still has to be erased: the SDK retries it, and calling `delete()` again finishes it. Deleting a
+deleted certificate changes nothing. Flashpi sends the `certificate.deleted` event.
 
 The signature's holder is `onboarding.certificate.holder`: show its `companyName` as the company
 (its razón social; `null` for a natural person) and `jobTitle` as the holder's job title.
