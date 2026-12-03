@@ -4,7 +4,7 @@ import type { PagePromise } from '../core/pagination'
 import { APIResource } from '../core/resource'
 import type { Event, EventListParams } from '../types'
 
-/** Events: what happened to documents, certificates and email sending, newest first. */
+/** Events: what happened to documents, certificates, email sending and exports, newest first. */
 export class Events extends APIResource {
   /** Lists events, optionally by type, issuer, document or certificate. */
   list(params?: EventListParams, options?: RequestOptions): PagePromise<Event> {
