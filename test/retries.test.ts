@@ -50,6 +50,11 @@ describe('errors', () => {
     [409, 'certificate_in_use', ConflictError],
     [409, 'export_in_progress', ConflictError],
     [409, 'export_not_ready', ConflictError],
+    [409, 'certificate_required', ConflictError],
+    [409, 'certificate_expired', ConflictError],
+    [409, 'certificate_not_yet_valid', ConflictError],
+    [409, 'certificate_blocked', ConflictError],
+    [409, 'certificate_revoked', ConflictError],
     [410, 'export_expired', APIError],
     [413, 'payload_too_large', APIError],
     [422, 'validation_failed', UnprocessableEntityError],
@@ -84,6 +89,20 @@ describe('errors', () => {
     const apiError = error as APIError
     expect(apiError.problem?.expectedTotal).toBe('10.00')
     expect(apiError.headers.get('content-type')).toContain('problem+json')
+  })
+
+  it('lists the SRI rule codes of a credit note together in errors', async () => {
+    const errors = [
+      { field: 'modifiedDocument.number', code: 'modified_document_not_authorized', message: 'A' },
+      { field: 'modifiedDocument.issueDate', code: 'date_mismatch', message: 'B' },
+      { field: 'modifiedDocument.number', code: 'final_consumer_invoice', message: 'C' },
+      { field: 'modifiedDocument.number', code: 'credit_exceeds_invoice', message: 'D' },
+    ]
+    const { flashpi, sent } = client([problem(422, 'validation_failed', { errors })])
+    const { error } = await settle(flashpi.creditNotes.create({} as never))
+    expect(error).toBeInstanceOf(UnprocessableEntityError)
+    expect(error).toMatchObject({ code: 'validation_failed', errors })
+    expect(sent).toHaveLength(1)
   })
 
   it('tells a test key to use a live key once the issuer has live documents', async () => {

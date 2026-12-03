@@ -40,6 +40,7 @@ import type {
   WebhookDeliveryListParams,
   WebhookEndpoint,
   WebhookEvent,
+  Withholding,
   WithholdingPayment,
 } from '../src'
 
@@ -83,6 +84,32 @@ describe('public types', () => {
     expectTypeOf<
       'certificate_in_use' | 'export_in_progress' | 'export_not_ready' | 'export_expired'
     >().toExtend<ErrorCode>()
+  })
+
+  it('knows the codes of the certificate check at issue and of the SRI rules', () => {
+    expectTypeOf<
+      | 'certificate_required'
+      | 'certificate_expired'
+      | 'certificate_not_yet_valid'
+      | 'certificate_blocked'
+      | 'certificate_revoked'
+    >().toExtend<ErrorCode>()
+    expectTypeOf<
+      | 'final_consumer_limit_exceeded'
+      | 'date_mismatch'
+      | 'modified_document_not_authorized'
+      | 'final_consumer_invoice'
+      | 'credit_exceeds_invoice'
+    >().toExtend<FieldErrorCode>()
+  })
+
+  it('lets an income tax withholding leave out its rate', () => {
+    expectTypeOf<Withholding['rate']>().toEqualTypeOf<string | undefined>()
+    expectTypeOf<{
+      tax: 'income_tax'
+      code: '312'
+      taxableBase: '1000.00'
+    }>().toExtend<Withholding>()
   })
 
   it('types a deleted certificate', () => {

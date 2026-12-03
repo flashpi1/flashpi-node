@@ -14,7 +14,7 @@ export type paths = {
         put?: never;
         /**
          * Issue a credit note
-         * @description Issues a credit note (nota de crédito, XML 1.1.0) that modifies an invoice. Its VAT rates are the ones in force on the invoice date. Issuing is asynchronous: the document is validated, numbered (sequential and access key) and stored with status `processing`, and the response is 202 Accepted. Flashpi then signs it and sends it to the SRI; follow it with GET /v1/documents/{id} or webhooks. With `options.waitForAuthorization` the request waits for the SRI (15 s by default, 30 s at most) and answers 200 with the authorized, rejected or failed document, or 202 when the wait ends first. Requires a read_write API key; an issuer-scoped key can only issue for its issuer. fp_test_ keys issue in the SRI test environment, fp_live_ keys in production.
+         * @description Issues a credit note (nota de crédito, XML 1.1.0) that modifies an invoice. Its VAT rates are the ones in force on the invoice date. When Flashpi issued that invoice (the same issuer, mode and number, in your account), the invoice must be authorized, `modifiedDocument.issueDate` must be its issue date, it must not be to a final consumer (since 2026-01-01 such an invoice cannot be corrected with a credit note), and its credit notes (processing, pending_sri or authorized) plus this one may not exceed its total. A credit note on an invoice issued elsewhere is not checked against it. Issuing is asynchronous: the document is validated, its issuer must have a certificate that can sign in the mode of the key, then it is numbered (sequential and access key) and stored with status `processing`, and the response is 202 Accepted. Flashpi then signs it and sends it to the SRI; follow it with GET /v1/documents/{id} or webhooks. With `options.waitForAuthorization` the request waits for the SRI (15 s by default, 30 s at most) and answers 200 with the authorized, rejected or failed document, or 202 when the wait ends first. Requires a read_write API key; an issuer-scoped key can only issue for its issuer. fp_test_ keys issue in the SRI test environment, fp_live_ keys in production.
          */
         post: operations["creditNotesCreate"];
         delete?: never;
@@ -34,7 +34,7 @@ export type paths = {
         put?: never;
         /**
          * Issue a debit note
-         * @description Issues a debit note (nota de débito, XML 1.0.0) that modifies an invoice. Its VAT rates are the ones in force on the invoice date. Issuing is asynchronous: the document is validated, numbered (sequential and access key) and stored with status `processing`, and the response is 202 Accepted. Flashpi then signs it and sends it to the SRI; follow it with GET /v1/documents/{id} or webhooks. With `options.waitForAuthorization` the request waits for the SRI (15 s by default, 30 s at most) and answers 200 with the authorized, rejected or failed document, or 202 when the wait ends first. Requires a read_write API key; an issuer-scoped key can only issue for its issuer. fp_test_ keys issue in the SRI test environment, fp_live_ keys in production.
+         * @description Issues a debit note (nota de débito, XML 1.0.0) that modifies an invoice. Its VAT rates are the ones in force on the invoice date. Issuing is asynchronous: the document is validated, its issuer must have a certificate that can sign in the mode of the key, then it is numbered (sequential and access key) and stored with status `processing`, and the response is 202 Accepted. Flashpi then signs it and sends it to the SRI; follow it with GET /v1/documents/{id} or webhooks. With `options.waitForAuthorization` the request waits for the SRI (15 s by default, 30 s at most) and answers 200 with the authorized, rejected or failed document, or 202 when the wait ends first. Requires a read_write API key; an issuer-scoped key can only issue for its issuer. fp_test_ keys issue in the SRI test environment, fp_live_ keys in production.
          */
         post: operations["debitNotesCreate"];
         delete?: never;
@@ -262,7 +262,7 @@ export type paths = {
         put?: never;
         /**
          * Issue an invoice
-         * @description Issues an invoice (factura, XML 2.1.0). Flashpi computes the line subtotals, the taxes per rate, the tip and the total with the SRI rounding rules; send expectedTotal to have a different total refused. Issuing is asynchronous: the document is validated, numbered (sequential and access key) and stored with status `processing`, and the response is 202 Accepted. Flashpi then signs it and sends it to the SRI; follow it with GET /v1/documents/{id} or webhooks. With `options.waitForAuthorization` the request waits for the SRI (15 s by default, 30 s at most) and answers 200 with the authorized, rejected or failed document, or 202 when the wait ends first. Requires a read_write API key; an issuer-scoped key can only issue for its issuer. fp_test_ keys issue in the SRI test environment, fp_live_ keys in production.
+         * @description Issues an invoice (factura, XML 2.1.0). Flashpi computes the line subtotals, the taxes per rate, the tip and the total with the SRI rounding rules; send expectedTotal to have a different total refused. Issuing is asynchronous: the document is validated, its issuer must have a certificate that can sign in the mode of the key, then it is numbered (sequential and access key) and stored with status `processing`, and the response is 202 Accepted. Flashpi then signs it and sends it to the SRI; follow it with GET /v1/documents/{id} or webhooks. With `options.waitForAuthorization` the request waits for the SRI (15 s by default, 30 s at most) and answers 200 with the authorized, rejected or failed document, or 202 when the wait ends first. Requires a read_write API key; an issuer-scoped key can only issue for its issuer. fp_test_ keys issue in the SRI test environment, fp_live_ keys in production.
          */
         post: operations["invoicesCreate"];
         delete?: never;
@@ -423,7 +423,7 @@ export type paths = {
         post?: never;
         /**
          * Delete a certificate
-         * @description Deletes the .p12 and its password at once, every stored copy, and returns the certificate with status `deleted`. It never signs again: documents created afterwards fail (`certificate_required`) until another certificate is accepted. Its public data (subject, serial number, fingerprint, validity) stays, so the documents it signed stay explainable, and its revocation is no longer checked. Refused with 409 `certificate_in_use` while documents are being signed with it or while it is still `processing`; try again in a few minutes. Raises `certificate.deleted` and is audited (certificate.deleted) with the API key as the actor. Deleting a deleted certificate changes nothing. A certificate of the issuer onboarding (`allModes`) also signs live documents: a test key may delete it only while the issuer has no live documents (403 live_key_required). Requires an account-scoped (global) API key with read_write access. Test keys manage test certificates and live keys live ones; a certificate of the issuer onboarding serves both modes (`allModes`) and both read it.
+         * @description Deletes the .p12 and its password at once, every stored copy, and returns the certificate with status `deleted`. It never signs again: until another certificate is accepted, issuing is refused (409 `certificate_required`) and documents created before that were not signed yet fail with that code. Its public data (subject, serial number, fingerprint, validity) stays, so the documents it signed stay explainable, and its revocation is no longer checked. Refused with 409 `certificate_in_use` while documents are being signed with it or while it is still `processing`; try again in a few minutes. Raises `certificate.deleted` and is audited (certificate.deleted) with the API key as the actor. Deleting a deleted certificate changes nothing. A certificate of the issuer onboarding (`allModes`) also signs live documents: a test key may delete it only while the issuer has no live documents (403 live_key_required). Requires an account-scoped (global) API key with read_write access. Test keys manage test certificates and live keys live ones; a certificate of the issuer onboarding serves both modes (`allModes`) and both read it.
          */
         delete: operations["certificatesDelete"];
         options?: never;
@@ -542,7 +542,7 @@ export type paths = {
         put?: never;
         /**
          * Issue a purchase settlement
-         * @description Issues a purchase settlement (liquidación de compra, XML 1.1.0) for a purchase from a supplier who cannot issue invoices. Issuing is asynchronous: the document is validated, numbered (sequential and access key) and stored with status `processing`, and the response is 202 Accepted. Flashpi then signs it and sends it to the SRI; follow it with GET /v1/documents/{id} or webhooks. With `options.waitForAuthorization` the request waits for the SRI (15 s by default, 30 s at most) and answers 200 with the authorized, rejected or failed document, or 202 when the wait ends first. Requires a read_write API key; an issuer-scoped key can only issue for its issuer. fp_test_ keys issue in the SRI test environment, fp_live_ keys in production.
+         * @description Issues a purchase settlement (liquidación de compra, XML 1.1.0) for a purchase from a supplier who cannot issue invoices. Issuing is asynchronous: the document is validated, its issuer must have a certificate that can sign in the mode of the key, then it is numbered (sequential and access key) and stored with status `processing`, and the response is 202 Accepted. Flashpi then signs it and sends it to the SRI; follow it with GET /v1/documents/{id} or webhooks. With `options.waitForAuthorization` the request waits for the SRI (15 s by default, 30 s at most) and answers 200 with the authorized, rejected or failed document, or 202 when the wait ends first. Requires a read_write API key; an issuer-scoped key can only issue for its issuer. fp_test_ keys issue in the SRI test environment, fp_live_ keys in production.
          */
         post: operations["purchaseSettlementsCreate"];
         delete?: never;
@@ -582,7 +582,7 @@ export type paths = {
         put?: never;
         /**
          * Issue a waybill
-         * @description Issues a waybill (guía de remisión, XML 1.1.0) for the transport of goods. Issuing is asynchronous: the document is validated, numbered (sequential and access key) and stored with status `processing`, and the response is 202 Accepted. Flashpi then signs it and sends it to the SRI; follow it with GET /v1/documents/{id} or webhooks. With `options.waitForAuthorization` the request waits for the SRI (15 s by default, 30 s at most) and answers 200 with the authorized, rejected or failed document, or 202 when the wait ends first. Requires a read_write API key; an issuer-scoped key can only issue for its issuer. fp_test_ keys issue in the SRI test environment, fp_live_ keys in production.
+         * @description Issues a waybill (guía de remisión, XML 1.1.0) for the transport of goods. Issuing is asynchronous: the document is validated, its issuer must have a certificate that can sign in the mode of the key, then it is numbered (sequential and access key) and stored with status `processing`, and the response is 202 Accepted. Flashpi then signs it and sends it to the SRI; follow it with GET /v1/documents/{id} or webhooks. With `options.waitForAuthorization` the request waits for the SRI (15 s by default, 30 s at most) and answers 200 with the authorized, rejected or failed document, or 202 when the wait ends first. Requires a read_write API key; an issuer-scoped key can only issue for its issuer. fp_test_ keys issue in the SRI test environment, fp_live_ keys in production.
          */
         post: operations["waybillsCreate"];
         delete?: never;
@@ -774,7 +774,7 @@ export type paths = {
         put?: never;
         /**
          * Issue a withholding receipt
-         * @description Issues a withholding receipt (comprobante de retención, XML 2.0.0). Flashpi computes every withheld amount and the total withheld. Issuing is asynchronous: the document is validated, numbered (sequential and access key) and stored with status `processing`, and the response is 202 Accepted. Flashpi then signs it and sends it to the SRI; follow it with GET /v1/documents/{id} or webhooks. With `options.waitForAuthorization` the request waits for the SRI (15 s by default, 30 s at most) and answers 200 with the authorized, rejected or failed document, or 202 when the wait ends first. Requires a read_write API key; an issuer-scoped key can only issue for its issuer. fp_test_ keys issue in the SRI test environment, fp_live_ keys in production.
+         * @description Issues a withholding receipt (comprobante de retención, XML 2.0.0). Flashpi computes every withheld amount and the total withheld. Issuing is asynchronous: the document is validated, its issuer must have a certificate that can sign in the mode of the key, then it is numbered (sequential and access key) and stored with status `processing`, and the response is 202 Accepted. Flashpi then signs it and sends it to the SRI; follow it with GET /v1/documents/{id} or webhooks. With `options.waitForAuthorization` the request waits for the SRI (15 s by default, 30 s at most) and answers 200 with the authorized, rejected or failed document, or 202 when the wait ends first. Requires a read_write API key; an issuer-scoped key can only issue for its issuer. fp_test_ keys issue in the SRI test environment, fp_live_ keys in production.
          */
         post: operations["withholdingsCreate"];
         delete?: never;
@@ -2426,7 +2426,7 @@ export type components = {
              */
             code?: string;
             /**
-             * @description For `vat`, the rate: `0`, `5`, `8` (differentiated, tourism), `12`, `13`, `14`, `15`, `exempt` or `not_subject`; it must be in force on the issue date (for credit and debit notes, on the modified document issue date). For `ice`, the ad valorem percentage with up to 2 decimals (for example `75`).
+             * @description For `vat`, the rate: `0`, `5`, `8` (differentiated, tourism), `12`, `13`, `14`, `15`, `exempt` or `not_subject`; it must be in force on the issue date (for credit and debit notes, on the modified document issue date): `12` until 2024-03-31, `14` from 2016-06-01 to 2017-05-31, `5` and `15` from 2024-04-01, and `13` never. For `ice`, the ad valorem percentage with up to 2 decimals (for example `75`).
              * @example 15
              */
             rate: string;
@@ -2490,7 +2490,7 @@ export type components = {
             total?: string;
             /**
              * @description Total withheld.
-             * @example 62.50
+             * @example 65.00
              */
             withheld?: string;
         };
@@ -2521,7 +2521,7 @@ export type components = {
          * @description Stable machine-readable error code, the same in every language. Branch on it, never on `type`, `title` or `detail`. New codes may be added: handle an unknown one by its HTTP status.
          * @enum {string}
          */
-        ErrorCode: "bad_request" | "malformed_json" | "invalid_correlation_id" | "validation_failed" | "authentication_required" | "forbidden" | "not_found" | "method_not_allowed" | "not_acceptable" | "conflict" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "internal_error" | "service_unavailable" | "invalid_api_key" | "key_scope_mismatch" | "key_read_only" | "ip_not_allowed" | "live_key_required" | "invalid_idempotency_key" | "idempotency_key_reused" | "idempotency_key_in_progress" | "issuer_already_exists" | "establishment_already_exists" | "emission_point_already_exists" | "resource_in_use" | "certificate_in_use" | "issuer_onboarding_not_ready" | "issuer_onboarding_expired" | "issuer_onboarding_completed" | "issuer_onboarding_rejected" | "total_mismatch" | "sequential_already_used" | "sequentials_exhausted" | "document_schema_invalid" | "document_too_large" | "document_not_authorized" | "ride_not_available" | "email_recipient_missing" | "email_already_queued" | "email_resend_limit_reached" | "account_email_limit_reached" | "email_sending_paused" | "test_recipient_not_allowed" | "platform_email_limit_reached" | "export_in_progress" | "export_not_ready" | "export_expired" | "webhook_endpoint_disabled" | "webhook_endpoint_already_verified" | "webhook_endpoint_not_verified" | "webhook_delivery_in_progress" | "webhook_endpoint_limit_reached" | "sandbox_not_enabled" | "demo_issuer_quota_exceeded" | "demo_issuer_unavailable" | "insufficient_credits" | "credits_frozen" | "account_suspended";
+        ErrorCode: "bad_request" | "malformed_json" | "invalid_correlation_id" | "validation_failed" | "authentication_required" | "forbidden" | "not_found" | "method_not_allowed" | "not_acceptable" | "conflict" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "internal_error" | "service_unavailable" | "invalid_api_key" | "key_scope_mismatch" | "key_read_only" | "ip_not_allowed" | "live_key_required" | "invalid_idempotency_key" | "idempotency_key_reused" | "idempotency_key_in_progress" | "issuer_already_exists" | "establishment_already_exists" | "emission_point_already_exists" | "resource_in_use" | "certificate_in_use" | "issuer_onboarding_not_ready" | "issuer_onboarding_expired" | "issuer_onboarding_completed" | "issuer_onboarding_rejected" | "total_mismatch" | "sequential_already_used" | "sequentials_exhausted" | "document_schema_invalid" | "document_too_large" | "certificate_required" | "certificate_expired" | "certificate_not_yet_valid" | "certificate_blocked" | "certificate_revoked" | "document_not_authorized" | "ride_not_available" | "email_recipient_missing" | "email_already_queued" | "email_resend_limit_reached" | "account_email_limit_reached" | "email_sending_paused" | "test_recipient_not_allowed" | "platform_email_limit_reached" | "export_in_progress" | "export_not_ready" | "export_expired" | "webhook_endpoint_disabled" | "webhook_endpoint_already_verified" | "webhook_endpoint_not_verified" | "webhook_delivery_in_progress" | "webhook_endpoint_limit_reached" | "sandbox_not_enabled" | "demo_issuer_quota_exceeded" | "demo_issuer_unavailable" | "insufficient_credits" | "credits_frozen" | "account_suspended";
         /** @description An establishment of an issuer. */
         Establishment: {
             /**
@@ -2710,7 +2710,7 @@ export type components = {
          * @description Stable machine-readable reason. New codes may be added: treat an unknown one like `invalid_value`.
          * @enum {string}
          */
-        FieldErrorCode: "required" | "unknown_field" | "invalid_type" | "invalid_format" | "invalid_option" | "too_short" | "too_long" | "out_of_range" | "invalid_value" | "unsupported_character" | "not_found" | "invalid_decimal" | "invalid_identification" | "invalid_check_digit" | "final_consumer_not_allowed" | "not_in_force" | "too_many_additional_fields" | "reserved_name" | "amount_mismatch" | "zero_payment" | "future_date" | "date_too_early" | "date_too_late" | "discount_exceeds_amount" | "duplicate" | "vat_required" | "unsupported_tax" | "rate_mismatch" | "incompatible_issuer_profile" | "url_not_allowed" | "demo_issuer_test_only" | "demo_issuer_sequential_not_allowed" | "demo_issuer_free_text_not_allowed" | "demo_issuer_description_too_long" | "ruc_mismatch" | "certificate_ruc_missing";
+        FieldErrorCode: "required" | "unknown_field" | "invalid_type" | "invalid_format" | "invalid_option" | "too_short" | "too_long" | "out_of_range" | "invalid_value" | "unsupported_character" | "not_found" | "invalid_decimal" | "invalid_identification" | "invalid_check_digit" | "final_consumer_not_allowed" | "final_consumer_limit_exceeded" | "not_in_force" | "too_many_additional_fields" | "reserved_name" | "amount_mismatch" | "zero_payment" | "future_date" | "date_too_early" | "date_too_late" | "date_mismatch" | "modified_document_not_authorized" | "final_consumer_invoice" | "credit_exceeds_invoice" | "discount_exceeds_amount" | "duplicate" | "vat_required" | "unsupported_tax" | "rate_mismatch" | "incompatible_issuer_profile" | "url_not_allowed" | "demo_issuer_test_only" | "demo_issuer_sequential_not_allowed" | "demo_issuer_free_text_not_allowed" | "demo_issuer_description_too_long" | "ruc_mismatch" | "certificate_ruc_missing";
         /** @description A taxpayer (RUC) that issues documents. */
         Issuer: {
             branding: components["schemas"]["IssuerBranding"];
@@ -3724,14 +3724,14 @@ export type components = {
             /** @description Banana box purchase. */
             bananaBoxes?: components["schemas"]["WithholdingBananaBoxes"];
             /**
-             * @description Withholding code: TABLA 20 for `vat` (for example `1` = 30%, `2` = 70%, `3` = 100%) and `isd`, the Catálogo ATS for `income_tax` (for example `312`).
+             * @description Withholding code: TABLA 20 for `vat` (for example `1` = 30%, `2` = 70%, `3` = 100%) and `isd`, the SRI Catálogo ATS for `income_tax` (for example `312`; written without spaces, `323M` for the catalog's `323 M`). It must be in force on the issue date.
              * @example 1
              */
             code: string;
             /** @description Dividend details. */
             dividends?: components["schemas"]["WithholdingDividends"];
             /**
-             * @description Percentage. Required for `income_tax`; for `vat` and `isd` Flashpi takes it from the code, and a different value is refused.
+             * @description Percentage. For `vat` and `isd` Flashpi takes it from the code, and a different value is refused. For `income_tax` the Catálogo ATS table in force on the issue date decides: a code with one percentage takes it when this is left out and refuses another, a code with several percentages or a range needs one of them, and a code the catalog leaves open (for example `346`) takes the percentage sent.
              * @example 30
              */
             rate?: string;
@@ -4030,7 +4030,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description sequential_already_used: the requested sequential is taken. sequentials_exhausted: the emission point reached sequential 999999999 for this document type. Or idempotency_key_in_progress: a request with this Idempotency-Key is still running. */
+            /** @description sequential_already_used: the requested sequential is taken. sequentials_exhausted: the emission point reached sequential 999999999 for this document type. `certificate_required`, `certificate_expired`, `certificate_not_yet_valid`, `certificate_blocked` or `certificate_revoked`: the issuer has no certificate that can sign in this mode now (none accepted, or the reason of the newest one). Nothing is created and no sequential is used; issue again once a certificate can sign. Or idempotency_key_in_progress: a request with this Idempotency-Key is still running. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4057,7 +4057,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description validation_failed (see errors; for example invalid_check_digit, final_consumer_not_allowed, not_in_force, unsupported_character, too_many_additional_fields, amount_mismatch, zero_payment, out_of_range for a sync wait above the maximum, demo_issuer_test_only, demo_issuer_sequential_not_allowed, demo_issuer_free_text_not_allowed or demo_issuer_description_too_long with the demo issuer), total_mismatch (expectedTotal differs from the computed total), document_too_large or document_schema_invalid. Or idempotency_key_reused: the Idempotency-Key was used with a different request. */
+            /** @description validation_failed (see errors; for example invalid_check_digit, final_consumer_not_allowed, modified_document_not_authorized, date_mismatch, final_consumer_invoice or credit_exceeds_invoice (with what is still available) when the invoice is in Flashpi, not_in_force, unsupported_character, too_many_additional_fields, amount_mismatch, zero_payment, out_of_range for a sync wait above the maximum, demo_issuer_test_only, demo_issuer_sequential_not_allowed, demo_issuer_free_text_not_allowed or demo_issuer_description_too_long with the demo issuer), total_mismatch (expectedTotal differs from the computed total), document_too_large or document_schema_invalid. Or idempotency_key_reused: the Idempotency-Key was used with a different request. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -4163,7 +4163,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description sequential_already_used: the requested sequential is taken. sequentials_exhausted: the emission point reached sequential 999999999 for this document type. Or idempotency_key_in_progress: a request with this Idempotency-Key is still running. */
+            /** @description sequential_already_used: the requested sequential is taken. sequentials_exhausted: the emission point reached sequential 999999999 for this document type. `certificate_required`, `certificate_expired`, `certificate_not_yet_valid`, `certificate_blocked` or `certificate_revoked`: the issuer has no certificate that can sign in this mode now (none accepted, or the reason of the newest one). Nothing is created and no sequential is used; issue again once a certificate can sign. Or idempotency_key_in_progress: a request with this Idempotency-Key is still running. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5076,7 +5076,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description sequential_already_used: the requested sequential is taken. sequentials_exhausted: the emission point reached sequential 999999999 for this document type. Or idempotency_key_in_progress: a request with this Idempotency-Key is still running. */
+            /** @description sequential_already_used: the requested sequential is taken. sequentials_exhausted: the emission point reached sequential 999999999 for this document type. `certificate_required`, `certificate_expired`, `certificate_not_yet_valid`, `certificate_blocked` or `certificate_revoked`: the issuer has no certificate that can sign in this mode now (none accepted, or the reason of the newest one). Nothing is created and no sequential is used; issue again once a certificate can sign. Or idempotency_key_in_progress: a request with this Idempotency-Key is still running. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5103,7 +5103,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description validation_failed (see errors; for example invalid_check_digit, final_consumer_not_allowed, not_in_force, unsupported_character, too_many_additional_fields, amount_mismatch, zero_payment, out_of_range for a sync wait above the maximum, demo_issuer_test_only, demo_issuer_sequential_not_allowed, demo_issuer_free_text_not_allowed or demo_issuer_description_too_long with the demo issuer), total_mismatch (expectedTotal differs from the computed total), document_too_large or document_schema_invalid. Or idempotency_key_reused: the Idempotency-Key was used with a different request. */
+            /** @description validation_failed (see errors; for example invalid_check_digit, final_consumer_not_allowed, final_consumer_limit_exceeded (an invoice to a final consumer above USD 50.00, VAT included), not_in_force, unsupported_character, too_many_additional_fields, amount_mismatch, zero_payment, out_of_range for a sync wait above the maximum, demo_issuer_test_only, demo_issuer_sequential_not_allowed, demo_issuer_free_text_not_allowed or demo_issuer_description_too_long with the demo issuer), total_mismatch (expectedTotal differs from the computed total), document_too_large or document_schema_invalid. Or idempotency_key_reused: the Idempotency-Key was used with a different request. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -6860,7 +6860,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description sequential_already_used: the requested sequential is taken. sequentials_exhausted: the emission point reached sequential 999999999 for this document type. Or idempotency_key_in_progress: a request with this Idempotency-Key is still running. */
+            /** @description sequential_already_used: the requested sequential is taken. sequentials_exhausted: the emission point reached sequential 999999999 for this document type. `certificate_required`, `certificate_expired`, `certificate_not_yet_valid`, `certificate_blocked` or `certificate_revoked`: the issuer has no certificate that can sign in this mode now (none accepted, or the reason of the newest one). Nothing is created and no sequential is used; issue again once a certificate can sign. Or idempotency_key_in_progress: a request with this Idempotency-Key is still running. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7018,7 +7018,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description sequential_already_used: the requested sequential is taken. sequentials_exhausted: the emission point reached sequential 999999999 for this document type. Or idempotency_key_in_progress: a request with this Idempotency-Key is still running. */
+            /** @description sequential_already_used: the requested sequential is taken. sequentials_exhausted: the emission point reached sequential 999999999 for this document type. `certificate_required`, `certificate_expired`, `certificate_not_yet_valid`, `certificate_blocked` or `certificate_revoked`: the issuer has no certificate that can sign in this mode now (none accepted, or the reason of the newest one). Nothing is created and no sequential is used; issue again once a certificate can sign. Or idempotency_key_in_progress: a request with this Idempotency-Key is still running. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -8006,7 +8006,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description sequential_already_used: the requested sequential is taken. sequentials_exhausted: the emission point reached sequential 999999999 for this document type. Or idempotency_key_in_progress: a request with this Idempotency-Key is still running. */
+            /** @description sequential_already_used: the requested sequential is taken. sequentials_exhausted: the emission point reached sequential 999999999 for this document type. `certificate_required`, `certificate_expired`, `certificate_not_yet_valid`, `certificate_blocked` or `certificate_revoked`: the issuer has no certificate that can sign in this mode now (none accepted, or the reason of the newest one). Nothing is created and no sequential is used; issue again once a certificate can sign. Or idempotency_key_in_progress: a request with this Idempotency-Key is still running. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -8033,7 +8033,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description validation_failed (see errors; for example invalid_check_digit, final_consumer_not_allowed, not_in_force, unsupported_character, too_many_additional_fields, amount_mismatch, zero_payment, out_of_range for a sync wait above the maximum, demo_issuer_test_only, demo_issuer_sequential_not_allowed, demo_issuer_free_text_not_allowed or demo_issuer_description_too_long with the demo issuer), total_mismatch (expectedTotal differs from the computed total), document_too_large or document_schema_invalid. Or idempotency_key_reused: the Idempotency-Key was used with a different request. */
+            /** @description validation_failed (see errors; for example invalid_check_digit, final_consumer_not_allowed, rate_mismatch (a percentage the withholding code does not allow; rate says which it allows), not_in_force, unsupported_character, too_many_additional_fields, amount_mismatch, zero_payment, out_of_range for a sync wait above the maximum, demo_issuer_test_only, demo_issuer_sequential_not_allowed, demo_issuer_free_text_not_allowed or demo_issuer_description_too_long with the demo issuer), total_mismatch (expectedTotal differs from the computed total), document_too_large or document_schema_invalid. Or idempotency_key_reused: the Idempotency-Key was used with a different request. */
             422: {
                 headers: {
                     [name: string]: unknown;
