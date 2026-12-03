@@ -4,6 +4,7 @@ import {
   type AccountEmailSending,
   type Certificate,
   type Document,
+  type Export,
   Flashpi,
   type ThinWebhookEvent,
   unwrapWebhook,
@@ -262,6 +263,11 @@ describe('unwrapWebhook', () => {
       if (narrowed.type === 'account.email_paused') {
         expectTypeOf(narrowed.data).toEqualTypeOf<AccountEmailSending>()
       }
+      if (narrowed.type === 'certificate.deleted')
+        expectTypeOf(narrowed.data).toEqualTypeOf<Certificate>()
+      if (narrowed.type === 'export.completed' || narrowed.type === 'export.failed') {
+        expectTypeOf(narrowed.data).toEqualTypeOf<Export>()
+      }
       if (narrowed.type === 'webhook_endpoint.verification') {
         expectTypeOf(narrowed.data.challenge).toBeString()
       }
@@ -279,6 +285,73 @@ describe('unwrapWebhook', () => {
     if (event.type !== 'webhook_endpoint.verification') {
       expectTypeOf(event).not.toHaveProperty('data')
     }
+  })
+
+  it('verifies and parses the export and certificate.deleted events', async () => {
+    const { createHmac } = await import('node:crypto')
+    const key = Buffer.from(FLASHPI.secret.slice(6), 'base64')
+    const signed = (body: string): Record<string, string> => {
+      const content = `${FLASHPI.id}.${FLASHPI.timestamp}.${body}`
+      return headersOf(FLASHPI, `v1,${createHmac('sha256', key).update(content).digest('base64')}`)
+    }
+    const exported = {
+      id: '019ad8c4-5b20-7e1f-a3c4-2d6e8f0a1b2c',
+      issuerId: '01a13eca-2e80-7c3d-9f21-5b8e4a6d0c17',
+      environment: 'live',
+      status: 'completed',
+      issueDateFrom: '2026-11-01',
+      issueDateTo: '2026-11-30',
+      documentCount: 152,
+      processedCount: 152,
+      xmlCount: 150,
+      pdfCount: 149,
+      sizeBytes: 4821337,
+      failureCode: null,
+      createdAt: '2026-12-02T15:04:11.218Z',
+      startedAt: '2026-12-02T15:04:12.000Z',
+      completedAt: '2026-12-02T15:05:40.000Z',
+      expiresAt: '2026-12-09T15:05:40.000Z',
+    } satisfies Export
+    const failed = {
+      ...exported,
+      status: 'failed',
+      xmlCount: null,
+      pdfCount: null,
+      sizeBytes: null,
+      failureCode: 'build_failed',
+      completedAt: null,
+      expiresAt: null,
+    } satisfies Export
+    const bodies = [
+      { type: 'export.completed', data: exported },
+      { type: 'export.failed', data: failed },
+      {
+        type: 'certificate.deleted',
+        data: { id: 'cert_1', status: 'deleted', deletedAt: '2026-12-02T15:04:05.000Z' },
+      },
+    ].map((event) =>
+      JSON.stringify({
+        id: FLASHPI.id,
+        environment: 'live',
+        createdAt: '2026-12-02T15:05:41.000Z',
+        ...event,
+      }),
+    )
+
+    const events = []
+    for (const body of bodies) {
+      events.push(await unwrapWebhook(body, signed(body), FLASHPI.secret, at(FLASHPI)))
+    }
+    const [completedEvent, failedEvent, deletedEvent] = events
+    if (completedEvent?.type !== 'export.completed') throw new Error('Not export.completed')
+    expect(completedEvent.data).toEqual(exported)
+    expect(completedEvent.data.sizeBytes).toBe(4821337)
+    if (failedEvent?.type !== 'export.failed') throw new Error('Not export.failed')
+    expect(failedEvent.data.failureCode).toBe('build_failed')
+    expect(failedEvent.data.expiresAt).toBeNull()
+    if (deletedEvent?.type !== 'certificate.deleted') throw new Error('Not certificate.deleted')
+    expect(deletedEvent.data.status).toBe('deleted')
+    expect(deletedEvent.data.deletedAt).toBe('2026-12-02T15:04:05.000Z')
   })
 
   it('throws before parsing when the signature is wrong', async () => {

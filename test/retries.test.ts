@@ -47,6 +47,10 @@ describe('errors', () => {
     [403, 'credits_frozen', PermissionDeniedError],
     [404, 'not_found', NotFoundError],
     [409, 'sequential_already_used', ConflictError],
+    [409, 'certificate_in_use', ConflictError],
+    [409, 'export_in_progress', ConflictError],
+    [409, 'export_not_ready', ConflictError],
+    [410, 'export_expired', APIError],
     [413, 'payload_too_large', APIError],
     [422, 'validation_failed', UnprocessableEntityError],
   ])('maps %i %s to its class and does not retry it', async (status, code, ErrorClass) => {
