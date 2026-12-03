@@ -153,23 +153,44 @@ try {
 }
 ```
 
-| Clase                      | Estado | Ejemplos de `code`                                                                             |
-| -------------------------- | ------ | ---------------------------------------------------------------------------------------------- |
-| `BadRequestError`          | 400    | `malformed_json`, `invalid_idempotency_key`                                                    |
-| `AuthenticationError`      | 401    | `authentication_required`, `invalid_api_key`                                                   |
-| `APIError`                 | 402    | `insufficient_credits`                                                                         |
-| `PermissionDeniedError`    | 403    | `key_read_only`, `key_scope_mismatch`, `ip_not_allowed`, `live_key_required`, `credits_frozen` |
-| `NotFoundError`            | 404    | `not_found`                                                                                    |
-| `ConflictError`            | 409    | `sequential_already_used`, `ride_not_available`, `webhook_endpoint_limit_reached`              |
-| `APIError`                 | 410    | `export_expired`                                                                               |
-| `UnprocessableEntityError` | 422    | `validation_failed`, `total_mismatch`                                                          |
-| `RateLimitError`           | 429    | `demo_issuer_quota_exceeded`, `account_email_limit_reached`                                    |
-| `InternalServerError`      | 5xx    | `internal_error`                                                                               |
-| `ConnectionError`          | —      | sin respuesta (red); `TimeoutError` si se agotó el tiempo                                      |
+| Clase                      | Estado | Ejemplos de `code`                                                                                        |
+| -------------------------- | ------ | --------------------------------------------------------------------------------------------------------- |
+| `BadRequestError`          | 400    | `malformed_json`, `invalid_idempotency_key`                                                               |
+| `AuthenticationError`      | 401    | `authentication_required`, `invalid_api_key`                                                              |
+| `APIError`                 | 402    | `insufficient_credits`                                                                                    |
+| `PermissionDeniedError`    | 403    | `key_read_only`, `key_scope_mismatch`, `ip_not_allowed`, `live_key_required`, `credits_frozen`            |
+| `NotFoundError`            | 404    | `not_found`                                                                                               |
+| `ConflictError`            | 409    | `sequential_already_used`, `certificate_required`, `ride_not_available`, `webhook_endpoint_limit_reached` |
+| `APIError`                 | 410    | `export_expired`                                                                                          |
+| `UnprocessableEntityError` | 422    | `validation_failed`, `total_mismatch`                                                                     |
+| `RateLimitError`           | 429    | `demo_issuer_quota_exceeded`, `account_email_limit_reached`                                               |
+| `InternalServerError`      | 5xx    | `internal_error`                                                                                          |
+| `ConnectionError`          | —      | sin respuesta (red); `TimeoutError` si se agotó el tiempo                                                 |
 
 Algunos errores traen datos extra en `error.problem`, por ejemplo `documentId`, `limit`,
 `resetsAt` o `rideStatus`. Para recibir los mensajes en español:
 `new Flashpi({ language: 'es' })`.
+
+Al emitir, un `ConflictError` con `certificate_required`, `certificate_expired`,
+`certificate_not_yet_valid`, `certificate_blocked` o `certificate_revoked` quiere decir que el
+emisor no tiene un certificado que pueda firmar en el modo de tu clave (ninguno aceptado, o el
+motivo del más reciente). No se creó nada ni se usó un secuencial, y el SDK no lo reintenta: sube un
+certificado vigente (o espera a que Flashpi acepte el que está verificando; uno bloqueado se vuelve
+a verificar cada hora) y emite de nuevo.
+
+Un `validation_failed` trae en `error.errors` cada campo que no cumple una regla del SRI, todos
+juntos; el `message` de cada uno dice el valor que aplica:
+
+| `code`                             | Campo                        | Qué hacer                                                                                                            |
+| ---------------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `final_consumer_limit_exceeded`    | `customer.idType`            | Una factura a consumidor final suma como máximo USD 50,00 (IVA incluido): identifica al comprador.                   |
+| `modified_document_not_authorized` | `modifiedDocument.number`    | La factura no está autorizada (el mensaje dice su estado): una nota de crédito solo modifica una factura autorizada. |
+| `date_mismatch`                    | `modifiedDocument.issueDate` | Envía la fecha de emisión de la factura, la que dice el mensaje.                                                     |
+| `final_consumer_invoice`           | `modifiedDocument.number`    | Desde el 1 de enero de 2026, una factura a consumidor final no se corrige con una nota de crédito.                   |
+| `credit_exceeds_invoice`           | `modifiedDocument.number`    | Las notas de crédito superarían el total de la factura: acredita como máximo lo que dice el mensaje.                 |
+
+Los cuatro últimos son de una nota de crédito sobre una factura que Flashpi emitió (el mismo emisor,
+modo y número, en tu cuenta); una factura emitida en otro sistema no se revisa.
 
 ## Reintentos e idempotencia
 
@@ -371,9 +392,9 @@ console.log(certificate.status, certificate.deletedAt) // 'deleted' y desde cuá
 
 Su .p12 y su contraseña se borran al instante y nunca vuelve a firmar; sus datos públicos se
 quedan, para explicar los documentos que firmó. Hasta que otro certificado sea aceptado, el emisor
-no puede firmar: si reemplazas una firma, sube la nueva primero. Mientras se firman documentos con
-él, o mientras sigue `processing`, la respuesta es un `ConflictError` con `certificate_in_use`
-(prueba de nuevo en unos minutos). Un certificado de pruebas y producción a la vez (`allModes`) de
+no puede firmar y emitir responde un `ConflictError` con `certificate_required`: si reemplazas una
+firma, sube la nueva primero. Mientras se firman documentos con él, o mientras sigue `processing`,
+la respuesta es un `ConflictError` con `certificate_in_use` (prueba de nuevo en unos minutos). Un certificado de pruebas y producción a la vez (`allModes`) de
 un emisor con documentos de producción solo se elimina con una clave de producción
 (`live_key_required`). Un 503 `service_unavailable` quiere decir que el certificado ya está
 eliminado pero falta borrar su .p12: el SDK lo reintenta, y llamar otra vez a `delete()` lo
