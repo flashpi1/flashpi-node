@@ -392,9 +392,9 @@ console.log(certificate.status, certificate.deletedAt) // 'deleted' y desde cuá
 
 Su .p12 y su contraseña se borran al instante y nunca vuelve a firmar; sus datos públicos se
 quedan, para explicar los documentos que firmó. Hasta que otro certificado sea aceptado, el emisor
-no puede firmar: si reemplazas una firma, sube la nueva primero. Mientras se firman documentos con
-él, o mientras sigue `processing`, la respuesta es un `ConflictError` con `certificate_in_use`
-(prueba de nuevo en unos minutos). Un certificado de pruebas y producción a la vez (`allModes`) de
+no puede firmar y emitir responde un `ConflictError` con `certificate_required`: si reemplazas una
+firma, sube la nueva primero. Mientras se firman documentos con él, o mientras sigue `processing`,
+la respuesta es un `ConflictError` con `certificate_in_use` (prueba de nuevo en unos minutos). Un certificado de pruebas y producción a la vez (`allModes`) de
 un emisor con documentos de producción solo se elimina con una clave de producción
 (`live_key_required`). Un 503 `service_unavailable` quiere decir que el certificado ya está
 eliminado pero falta borrar su .p12: el SDK lo reintenta, y llamar otra vez a `delete()` lo

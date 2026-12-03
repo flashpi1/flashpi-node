@@ -208,8 +208,9 @@ export class Certificates extends APIResource {
    * password are erased at once, every stored copy; it never signs again and its revocation is
    * no longer checked. Its public data (subject, serial number, fingerprint, validity) stays, so
    * the documents it signed stay explainable. Until another certificate is accepted, the issuer
-   * cannot sign: documents issued meanwhile end `failed` (`certificate_required`), so upload the
-   * new certificate first when you replace one. Raises `certificate.deleted`.
+   * cannot sign: issuing is refused with a `ConflictError` `certificate_required` (and documents
+   * created before and not signed yet end `failed` with that code), so upload the new
+   * certificate first when you replace one. Raises `certificate.deleted`.
    *
    * Refused with a `ConflictError` `certificate_in_use` while documents are being signed with it
    * or while it is still `processing`: try again in a few minutes. A certificate of both modes

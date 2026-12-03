@@ -388,9 +388,10 @@ console.log(certificate.status, certificate.deletedAt) // 'deleted' and since wh
 
 Its .p12 and password are erased at once and it never signs again; its public data stays, so the
 documents it signed stay explainable. Until another certificate is accepted, the issuer cannot
-sign: when you replace a signature, upload the new one first. While documents are being signed
-with it, or while it is still `processing`, the answer is a `ConflictError` with
-`certificate_in_use` (try again in a few minutes). A certificate of both test and live
+sign and issuing answers a `ConflictError` with `certificate_required`: when you replace a
+signature, upload the new one first. While documents are being signed with it, or while it is
+still `processing`, the answer is a `ConflictError` with `certificate_in_use` (try again in a few
+minutes). A certificate of both test and live
 (`allModes`) of an issuer with live documents can only be deleted with a live key
 (`live_key_required`). A 503 `service_unavailable` means the certificate is deleted but its .p12
 still has to be erased: the SDK retries it, and calling `delete()` again finishes it. Deleting a
