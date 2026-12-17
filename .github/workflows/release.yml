@@ -56,7 +56,7 @@ jobs:
           permission-pull-requests: write
           permission-issues: write
       - id: release
-        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
         with:
           token: ${{ steps.app-token.outputs.token }}
           config-file: release-please-config.json
@@ -112,7 +112,7 @@ jobs:
       # setup-node caches by itself only for npm projects (this one names pnpm) and
       # pnpm/action-setup only when asked; package-manager-cache: false keeps it off whatever
       # package.json says.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
@@ -167,7 +167,7 @@ jobs:
     steps:
       # The Node.js of .nvmrc, whose npm (11.5.1 or later) publishes through OIDC. No
       # registry-url (it would write an .npmrc with a token placeholder) and no cache.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ needs.build.outputs.node-version }}
           package-manager-cache: false
