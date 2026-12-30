@@ -5,7 +5,7 @@ Ecuador, para Node.js y TypeScript.
 
 [English](README.en.md)
 
-- Las 50 operaciones de la API: los seis comprobantes, documentos (XML, RIDE en PDF, correo),
+- Las 54 operaciones de la API: los seis comprobantes, documentos (XML, RIDE en PDF, correo),
   exportaciones en ZIP, emisores con establecimientos, puntos de emisión y certificados .p12,
   webhooks y eventos.
 - Tipos de TypeScript generados del documento OpenAPI de la API.
@@ -375,6 +375,25 @@ Para **renovar la firma** de un emisor, para pruebas y producción a la vez, rep
 flujo con el .p12 nuevo: Flashpi reconoce el RUC (`existingIssuer`) y `complete()` sin datos
 agrega el certificado. `flashpi.issuers.certificates.upload(issuerId, { file, password })`, en
 cambio, sube un certificado solo para el modo de la clave que usas (pruebas o producción).
+
+Para **pedirle la firma a su titular** (un trabajador, un cliente) sin que el .p12 ni la contraseña
+pasen por tus servidores, crea un enlace del emisor y compártelo:
+
+```ts
+const link = await flashpi.issuers.certificateUploadLinks.create(issuer.id)
+console.log(link.url) // compártelo: solo viene en esta respuesta
+```
+
+Esa persona sube su firma en una página de Flashpi, sin crear un usuario, y acepta una autorización
+que puedes leer después en `authorization`. El enlace dura 7 días, sirve para una firma del RUC de
+ese emisor, en el modo de tu clave, y crear otro anula el anterior. Flashpi no guarda `url`: es
+`null` en `get()` y `list()`, y también si se perdió la respuesta y el SDK reintentó. En ese caso,
+crea otro enlace. `certificateUploadLinks.get()` te dice en qué estado va, y `revoke()` lo anula.
+Cuando se acepta la firma recibes `certificate.verified` o `certificate.pending`.
+
+Flashpi te avisa antes de que **venza una firma**: el evento `certificate.expiring` llega 30 y 7
+días antes, y `certificate.expired` cuando vence. `data.validUntil` es la fecha. No hay aviso si el
+emisor ya tiene otra firma que dura más.
 
 Cuando un emisor ya tiene documentos de producción, una clave de pruebas ya no puede modificarlo,
 ni a sus establecimientos o puntos de emisión, ni renovar su firma: la API responde 403

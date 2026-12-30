@@ -11,6 +11,9 @@ import type {
   ApiFieldErrorCode,
   Certificate,
   CertificateEventType,
+  CertificateUploadAuthorization,
+  CertificateUploadLink,
+  CertificateUploadLinkListParams,
   CertificateWarning,
   ClientOptions,
   CreateExport,
@@ -115,6 +118,29 @@ describe('public types', () => {
   it('types a deleted certificate', () => {
     expectTypeOf<'deleted'>().toExtend<Certificate['status']>()
     expectTypeOf<Certificate['deletedAt']>().toEqualTypeOf<string | null>()
+  })
+
+  it('types a certificate upload link and its authorization', () => {
+    expectTypeOf<CertificateUploadLink['status']>().toEqualTypeOf<
+      'active' | 'verifying' | 'used' | 'expired' | 'revoked' | 'attempts_exhausted'
+    >()
+    expectTypeOf<CertificateUploadLink['url']>().toEqualTypeOf<string | null>()
+    expectTypeOf<
+      CertificateUploadLink['authorization']
+    >().toEqualTypeOf<CertificateUploadAuthorization | null>()
+    expectTypeOf<CertificateUploadLinkListParams>().toEqualTypeOf<{
+      cursor?: string
+      limit?: number
+    }>()
+  })
+
+  it('knows the events of a certificate that expires everywhere events are named', () => {
+    type Added = 'certificate.expiring' | 'certificate.expired'
+    expectTypeOf<Added>().toExtend<CertificateEventType>()
+    expectTypeOf<Added>().toExtend<ThinEvent['type']>()
+    expectTypeOf<Added>().toExtend<WebhookEvent['type']>()
+    expectTypeOf<Added>().toExtend<NonNullable<EventListParams['type']>>()
+    expectTypeOf<Added>().toExtend<NonNullable<CreateWebhookEndpoint['enabledEvents']>[number]>()
   })
 
   it('types an export, its download link and its filters', () => {

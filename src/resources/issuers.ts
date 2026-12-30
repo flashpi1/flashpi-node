@@ -6,6 +6,8 @@ import type {
   Certificate,
   CertificateListParams,
   CertificateUpload,
+  CertificateUploadLink,
+  CertificateUploadLinkListParams,
   CreateEmissionPoint,
   CreateEstablishment,
   CreateIssuer,
@@ -31,6 +33,8 @@ export class Issuers extends APIResource {
   readonly establishments: Establishments = new Establishments(this.http)
   /** The .p12 certificates of an issuer. */
   readonly certificates: Certificates = new Certificates(this.http)
+  /** Links that let the holder of an issuer's signature upload it on a Flashpi page. */
+  readonly certificateUploadLinks: CertificateUploadLinks = new CertificateUploadLinks(this.http)
 
   /** Creates an issuer. To start from its .p12 instead, see `issuerOnboardings`. */
   create(body: CreateIssuer, options?: RequestOptions): APIPromise<Issuer> {
@@ -227,6 +231,63 @@ export class Certificates extends APIResource {
     return this._call({
       method: 'DELETE',
       path: pathOf`/v1/issuers/${issuerId}/certificates/${certificateId}`,
+      options,
+    })
+  }
+}
+
+/**
+ * Links you share with the holder of an issuer's signature, who uploads the .p12 and its password
+ * on a Flashpi page, with no user: neither goes through your servers.
+ */
+export class CertificateUploadLinks extends APIResource {
+  /**
+   * Creates a link for the issuer, for the mode of the API key (test or live), and revokes the
+   * one that was open for the same issuer and mode. It works 7 days and until a certificate
+   * uploaded with it is accepted, which must be for the issuer's RUC; the holder has 10 uploads.
+   *
+   * Share its `url` yourself: Flashpi writes to nobody. Only this response has it, and Flashpi
+   * does not keep it. So `url` is null when the SDK retried because the first response was lost
+   * (the retry sends the same `Idempotency-Key`), and in `get()` and `list()`: create another
+   * link then.
+   */
+  create(issuerId: string, options?: RequestOptions): APIPromise<CertificateUploadLink> {
+    return this._post(pathOf`/v1/issuers/${issuerId}/certificate-upload-links`, undefined, options)
+  }
+
+  /** Lists the links of an issuer, newest first. */
+  list(
+    issuerId: string,
+    params?: CertificateUploadLinkListParams,
+    options?: RequestOptions,
+  ): PagePromise<CertificateUploadLink> {
+    return this._list(pathOf`/v1/issuers/${issuerId}/certificate-upload-links`, params, options)
+  }
+
+  /**
+   * Retrieves a link: its `status`, the certificate of its last upload (`certificateId`) and the
+   * authorization the holder accepted (`authorization`). To follow it without asking, listen to
+   * `certificate.verified` and `certificate.pending`.
+   */
+  get(
+    issuerId: string,
+    linkId: string,
+    options?: RequestOptions,
+  ): APIPromise<CertificateUploadLink> {
+    return this._get(pathOf`/v1/issuers/${issuerId}/certificate-upload-links/${linkId}`, options)
+  }
+
+  /**
+   * Revokes a link at once and returns it. A certificate that is already being verified goes on.
+   */
+  revoke(
+    issuerId: string,
+    linkId: string,
+    options?: RequestOptions,
+  ): APIPromise<CertificateUploadLink> {
+    return this._call({
+      method: 'DELETE',
+      path: pathOf`/v1/issuers/${issuerId}/certificate-upload-links/${linkId}`,
       options,
     })
   }
