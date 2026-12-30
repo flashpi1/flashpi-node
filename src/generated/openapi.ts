@@ -1597,7 +1597,7 @@ export type components = {
             ruc?: string;
             /**
              * @description As in POST /v1/issuers.
-             * @default true
+             * @default false
              */
             sendEmailByDefault?: boolean;
             taxProfile?: components["schemas"]["IssuerTaxProfileInput"];
@@ -1835,9 +1835,9 @@ export type components = {
              */
             ruc: string;
             /**
-             * @description Default of a document request's `options.sendEmail`: true emails every authorized document (RIDE PDF and XML) to its buyer, false opts the issuer out. A request that sets `options.sendEmail` decides for itself.
-             * @default true
-             * @example true
+             * @description Default of a document request's `options.sendEmail`: true emails every authorized document (RIDE PDF and XML) to its buyer, false emails only the documents whose request asks for it. A request that sets `options.sendEmail` decides for itself.
+             * @default false
+             * @example false
              */
             sendEmailByDefault?: boolean;
             taxProfile: components["schemas"]["IssuerTaxProfileInput"];
@@ -2168,7 +2168,7 @@ export type components = {
              */
             requested: boolean;
             /**
-             * @description `not_requested` (opted out), `skipped` (no recipient), `queued` (sent once authorized), then `sent`, `delivered`, `bounced`, `complained` or `failed`.
+             * @description `not_requested` (nobody asked for it), `skipped` (no recipient), `queued` (sent once authorized), then `sent`, `delivered`, `bounced`, `complained` or `failed`.
              * @example queued
              * @enum {string}
              */
@@ -2315,7 +2315,7 @@ export type components = {
         /** @description How Flashpi delivers the document once the SRI authorizes it. */
         DocumentOptions: {
             /**
-             * @description Email the authorized document (PDF and XML) to the counterparty, when it has an email address. Defaults to the issuer's `sendEmailByDefault` (true unless the issuer opted out).
+             * @description Email the authorized document (PDF and XML) to the counterparty, when it has an email address. Defaults to the issuer's `sendEmailByDefault` (false unless the issuer turned it on).
              * @example true
              */
             sendEmail?: boolean;
@@ -2737,8 +2737,8 @@ export type components = {
              */
             ruc: string;
             /**
-             * @description Default of a document request's `options.sendEmail`: true emails every authorized document (RIDE PDF and XML) to its buyer, false opts the issuer out. A request that sets `options.sendEmail` decides for itself.
-             * @example true
+             * @description Default of a document request's `options.sendEmail`: true emails every authorized document (RIDE PDF and XML) to its buyer, false emails only the documents whose request asks for it. A request that sets `options.sendEmail` decides for itself.
+             * @example false
              */
             sendEmailByDefault: boolean;
             taxProfile: components["schemas"]["IssuerTaxProfile"];
@@ -3270,8 +3270,8 @@ export type components = {
              */
             legalName?: string;
             /**
-             * @description Default of a document request's `options.sendEmail`: true emails every authorized document (RIDE PDF and XML) to its buyer, false opts the issuer out. A request that sets `options.sendEmail` decides for itself.
-             * @example true
+             * @description Default of a document request's `options.sendEmail`: true emails every authorized document (RIDE PDF and XML) to its buyer, false emails only the documents whose request asks for it. A request that sets `options.sendEmail` decides for itself.
+             * @example false
              */
             sendEmailByDefault?: boolean;
             taxProfile?: components["schemas"]["IssuerTaxProfilePatch"];
