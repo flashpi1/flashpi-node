@@ -42,7 +42,13 @@ export type {
 export type { Events } from './resources/events'
 export type { Exports } from './resources/exports'
 export type { IssuerOnboardings } from './resources/issuer-onboardings'
-export type { Certificates, EmissionPoints, Establishments, Issuers } from './resources/issuers'
+export type {
+  Certificates,
+  CertificateUploadLinks,
+  EmissionPoints,
+  Establishments,
+  Issuers,
+} from './resources/issuers'
 export type { Status as StatusResource } from './resources/status'
 export type { WebhookDeliveries, WebhookEndpoints } from './resources/webhook-endpoints'
 

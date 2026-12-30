@@ -21,6 +21,8 @@ export type {
   Certificate,
   CertificateRejection,
   CertificateRevocation,
+  CertificateUploadAuthorization,
+  CertificateUploadLink,
   CertificateWarning,
   CompletedIssuerOnboarding,
   CompleteIssuerOnboarding,
@@ -141,8 +143,8 @@ export type EventType = Event['type']
 export type DocumentEventType = DocumentEvent['type']
 
 /**
- * Events about a .p12 certificate (`certificate.verified`, `certificate.revoked`,
- * `certificate.deleted`, ...).
+ * Events about a .p12 certificate (`certificate.verified`, `certificate.expiring`,
+ * `certificate.expired`, `certificate.revoked`, `certificate.deleted`, ...).
  */
 export type CertificateEventType = CertificateEvent['type']
 
@@ -182,6 +184,8 @@ export type EstablishmentListParams = QueryOf<'establishmentsList'>
 export type EmissionPointListParams = QueryOf<'emissionPointsList'>
 /** Paging of `issuers.certificates.list()`. */
 export type CertificateListParams = QueryOf<'certificatesList'>
+/** Paging of `issuers.certificateUploadLinks.list()`. */
+export type CertificateUploadLinkListParams = QueryOf<'certificateUploadLinksList'>
 /** Paging of `webhookEndpoints.list()`. */
 export type WebhookEndpointListParams = QueryOf<'webhookEndpointsList'>
 /** Filters of `exports.list()`: by issuer and status. */

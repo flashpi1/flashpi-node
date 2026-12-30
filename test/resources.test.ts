@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   APIError,
   type Certificate,
+  type CertificateUploadLink,
   type CertificateWarning,
   ConflictError,
   type CreateExport,
@@ -24,6 +25,7 @@ const O = 'onb_1'
 const D = 'doc_1'
 const W = 'whe_1'
 const L = 'del_1'
+const K = 'lnk_1'
 const V = 'evt_1'
 const X = 'exp_1'
 
@@ -146,6 +148,31 @@ const cases: Case[] = [
     call: (f) => f.issuers.certificates.delete(I, C),
     method: 'DELETE',
     path: `/v1/issuers/${I}/certificates/${C}`,
+  },
+  {
+    name: 'certificateUploadLinks.create',
+    call: (f) => f.issuers.certificateUploadLinks.create(I),
+    method: 'POST',
+    path: `/v1/issuers/${I}/certificate-upload-links`,
+  },
+  {
+    name: 'certificateUploadLinks.list',
+    call: (f) => f.issuers.certificateUploadLinks.list(I),
+    method: 'GET',
+    path: `/v1/issuers/${I}/certificate-upload-links`,
+    reply: page([]),
+  },
+  {
+    name: 'certificateUploadLinks.get',
+    call: (f) => f.issuers.certificateUploadLinks.get(I, K),
+    method: 'GET',
+    path: `/v1/issuers/${I}/certificate-upload-links/${K}`,
+  },
+  {
+    name: 'certificateUploadLinks.revoke',
+    call: (f) => f.issuers.certificateUploadLinks.revoke(I, K),
+    method: 'DELETE',
+    path: `/v1/issuers/${I}/certificate-upload-links/${K}`,
   },
   {
     name: 'issuerOnboardings.get',
@@ -349,11 +376,11 @@ describe('every operation', () => {
     expect(request?.headers.has('idempotency-key')).toBe(method === 'POST')
   })
 
-  it('covers the 50 operations of the API', () => {
+  it('covers the 54 operations of the API', () => {
     // certificates.upload, issuerOnboardings.create, documents.xml and documents.pdf have
     // their own tests below.
     const operations = new Set(cases.map(({ method, path }) => `${method} ${path}`))
-    expect(operations.size + 4).toBe(50)
+    expect(operations.size + 4).toBe(54)
   })
 })
 
@@ -524,6 +551,53 @@ describe('certificates', () => {
     // A certificate that is not deleted has a null deletedAt.
     const read = await flashpi.issuers.certificates.delete(I, C)
     expect(read.deletedAt).toBeNull()
+  })
+})
+
+describe('certificate upload links', () => {
+  const link = {
+    id: K,
+    issuerId: I,
+    environment: 'live',
+    status: 'active',
+    url: 'https://flashpi.com.ec/app/certificate-upload#token=t0k3n',
+    attemptsLeft: 10,
+    certificateId: null,
+    authorization: null,
+    expiresAt: '2027-01-06T15:00:00.000Z',
+    usedAt: null,
+    revokedAt: null,
+    createdAt: '2026-12-30T15:00:00.000Z',
+  } satisfies CertificateUploadLink
+
+  it('creates a link with its url, which a retry after a lost response does not have', async () => {
+    const { flashpi, sent } = client([
+      json(link, 201),
+      new Response(null, { status: 503 }),
+      json({ ...link, url: null }, 201),
+    ])
+    const created = await flashpi.issuers.certificateUploadLinks.create(I)
+    expect(created.url).toBe(link.url)
+    const retried = await flashpi.issuers.certificateUploadLinks.create(I)
+    expect(retried.url).toBeNull()
+    expect(sent).toHaveLength(3)
+    expect(sent[2]?.headers.get('idempotency-key')).toBe(sent[1]?.headers.get('idempotency-key'))
+  })
+
+  it('reads the authorization the holder accepted', async () => {
+    const authorization = {
+      acceptedAt: '2026-12-31T10:00:00.000Z',
+      version: '2026-12-30',
+      text: 'Autorizo a Ofertas S.A. a guardar esta firma.',
+      ipAddress: '203.0.113.7',
+    }
+    const { flashpi } = client([
+      json({ ...link, url: null, status: 'used', certificateId: C, authorization }),
+    ])
+    const used = await flashpi.issuers.certificateUploadLinks.get(I, K)
+    expect(used.status).toBe('used')
+    expect(used.certificateId).toBe(C)
+    expect(used.authorization).toEqual(authorization)
   })
 })
 

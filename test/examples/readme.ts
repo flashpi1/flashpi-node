@@ -147,6 +147,9 @@ export async function issuers(flashpi: Flashpi): Promise<void> {
     password: process.env.P12_PASSWORD ?? '',
   })
 
+  const link = await flashpi.issuers.certificateUploadLinks.create(issuer.id)
+  console.log(link.url)
+
   const certificate = await flashpi.issuers.certificates.delete(issuer.id, certificateId)
   console.log(certificate.status, certificate.deletedAt)
 }
