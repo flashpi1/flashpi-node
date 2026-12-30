@@ -383,6 +383,54 @@ export type paths = {
         patch: operations["issuersUpdate"];
         trace?: never;
     };
+    "/v1/issuers/{issuerId}/certificate-upload-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the links to upload a certificate
+         * @description The issuer's links of the API key's mode, newest first. The ones that ended without an accepted certificate are deleted after 30 days. Requires an account-scoped (global) API key with read_write access, and reaches only the links of its mode.
+         */
+        get: operations["certificateUploadLinksList"];
+        put?: never;
+        /**
+         * Create a link to upload a certificate
+         * @description Creates a link for whoever holds the issuer's signature to upload the .p12 and type its password on a Flashpi page, so neither goes through your systems. Share `url` by your own means: Flashpi contacts nobody and asks for no contact details. The person must accept an authorization for you to sign with it; the link keeps when, the text and the IP address. The certificate must be of the issuer's RUC, in test mode too, and serves the mode of the API key; it also renews one that is about to expire. The link works 7 days, stops when a certificate uploaded with it is accepted, and allows 10 uploads. Creating another one revokes the issuer's previous link of the mode. Follow it with GET, or with the certificate.verified and certificate.pending events. Requires an account-scoped (global) API key with read_write access, and reaches only the links of its mode.
+         */
+        post: operations["certificateUploadLinksCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/issuers/{issuerId}/certificate-upload-links/{linkId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a link to upload a certificate
+         * @description Requires an account-scoped (global) API key with read_write access, and reaches only the links of its mode.
+         */
+        get: operations["certificateUploadLinksGet"];
+        put?: never;
+        post?: never;
+        /**
+         * Revoke a link to upload a certificate
+         * @description The link stops working at once and is returned with status `revoked`. Revoking one that was used, revoked or expired changes nothing. An upload already being checked goes on. Requires an account-scoped (global) API key with read_write access, and reaches only the links of its mode.
+         */
+        delete: operations["certificateUploadLinksRevoke"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/issuers/{issuerId}/certificates": {
         parameters: {
             query?: never;
@@ -859,6 +907,46 @@ export type webhooks = {
          * @description The certificate was deleted: its .p12 and password are gone and it never signs again. Its public data stays.
          */
         post: operations["webhookCertificateDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "certificate.expired": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * certificate.expired
+         * @description The certificate expired and no longer signs, and the issuer has no other certificate that lasts longer.
+         */
+        post: operations["webhookCertificateExpired"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "certificate.expiring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * certificate.expiring
+         * @description The certificate expires soon (see validUntil): raised 30 days and 7 days before, unless the issuer has another certificate that lasts longer.
+         */
+        post: operations["webhookCertificateExpiring"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1534,7 +1622,7 @@ export type components = {
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
-            type: "certificate.verified" | "certificate.pending" | "certificate.blocked" | "certificate.revoked" | "certificate.reactivated" | "certificate.deleted";
+            type: "certificate.verified" | "certificate.pending" | "certificate.blocked" | "certificate.revoked" | "certificate.reactivated" | "certificate.deleted" | "certificate.expiring" | "certificate.expired";
         };
         /** @description A page of certificates, newest first. */
         CertificateList: {
@@ -1567,6 +1655,68 @@ export type components = {
              */
             status: "good" | "pending" | "blocked" | "revoked";
         };
+        /** @description What the person who uploaded the certificate authorized, by ticking it on the page of the link. */
+        CertificateUploadAuthorization: {
+            /** Format: date-time */
+            acceptedAt: string;
+            /**
+             * @description IP address they accepted it from; null when it is not known.
+             * @example 186.4.12.7
+             */
+            ipAddress: string | null;
+            /** @description The exact text they accepted. */
+            text: string;
+            /**
+             * @description Version of the text: the day it changed.
+             * @example 2026-12-30
+             */
+            version: string;
+        };
+        /** @description A link you share with the holder of an issuer's signature, who uploads the .p12 and its password on a Flashpi page. It works 7 days and until a certificate uploaded with it is accepted. */
+        CertificateUploadLink: {
+            /** @description Uploads left, of 10. A wrong password uses one. */
+            attemptsLeft: number;
+            /** @description The authorization given with the last upload. */
+            authorization: components["schemas"]["CertificateUploadAuthorization"] | null;
+            /**
+             * Format: uuid
+             * @description The certificate of the last upload, accepted or not: read it with GET /v1/issuers/{issuerId}/certificates/{id}. Null while nobody has uploaded one.
+             */
+            certificateId: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * @description Mode the uploaded certificate serves: the one of the API key that created it.
+             * @enum {string}
+             */
+            environment: "test" | "live";
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            issuerId: string;
+            /** Format: date-time */
+            revokedAt: string | null;
+            /**
+             * @description `active`: it takes an upload. `verifying`: the last upload is being checked. `used`: its certificate was accepted. `expired`: its 7 days ended. `revoked`: you revoked it or created another one for the same issuer and mode. `attempts_exhausted`: every upload it allowed was rejected.
+             * @enum {string}
+             */
+            status: "active" | "verifying" | "used" | "expired" | "revoked" | "attempts_exhausted";
+            /**
+             * Format: uri
+             * @description The address to share. Only the response that creates the link has it: afterwards it is null, also in a retry with the same Idempotency-Key, because Flashpi does not keep it. If you lose it, create another link.
+             * @example https://flashpi.com.ec/app/certificate-upload#token=...
+             */
+            url: string | null;
+            /** Format: date-time */
+            usedAt: string | null;
+        };
+        /** @description A page of certificate upload links, newest first. */
+        CertificateUploadLinkList: {
+            data: components["schemas"]["CertificateUploadLink"][];
+            pagination: components["schemas"]["Pagination"];
+        };
         /** @description Something to fix about an accepted certificate that does not stop it signing. */
         CertificateWarning: {
             /**
@@ -1597,7 +1747,7 @@ export type components = {
             ruc?: string;
             /**
              * @description As in POST /v1/issuers.
-             * @default true
+             * @default false
              */
             sendEmailByDefault?: boolean;
             taxProfile?: components["schemas"]["IssuerTaxProfileInput"];
@@ -1835,9 +1985,9 @@ export type components = {
              */
             ruc: string;
             /**
-             * @description Default of a document request's `options.sendEmail`: true emails every authorized document (RIDE PDF and XML) to its buyer, false opts the issuer out. A request that sets `options.sendEmail` decides for itself.
-             * @default true
-             * @example true
+             * @description Default of a document request's `options.sendEmail`: true emails every authorized document (RIDE PDF and XML) to its buyer, false emails only the documents whose request asks for it. A request that sets `options.sendEmail` decides for itself.
+             * @default false
+             * @example false
              */
             sendEmailByDefault?: boolean;
             taxProfile: components["schemas"]["IssuerTaxProfileInput"];
@@ -1979,7 +2129,7 @@ export type components = {
              *       "invoice.rejected"
              *     ]
              */
-            enabledEvents: ("invoice.authorized" | "invoice.rejected" | "purchase_settlement.authorized" | "purchase_settlement.rejected" | "credit_note.authorized" | "credit_note.rejected" | "debit_note.authorized" | "debit_note.rejected" | "waybill.authorized" | "waybill.rejected" | "withholding.authorized" | "withholding.rejected" | "certificate.verified" | "certificate.pending" | "certificate.blocked" | "certificate.revoked" | "certificate.reactivated" | "certificate.deleted" | "document.ride.generated" | "document.ride.failed" | "document.email.sent" | "document.email.delivered" | "document.email.bounced" | "document.email.complained" | "document.email.failed" | "account.email_paused" | "account.email_resumed" | "export.completed" | "export.failed" | "*")[];
+            enabledEvents: ("invoice.authorized" | "invoice.rejected" | "purchase_settlement.authorized" | "purchase_settlement.rejected" | "credit_note.authorized" | "credit_note.rejected" | "debit_note.authorized" | "debit_note.rejected" | "waybill.authorized" | "waybill.rejected" | "withholding.authorized" | "withholding.rejected" | "certificate.verified" | "certificate.pending" | "certificate.blocked" | "certificate.revoked" | "certificate.reactivated" | "certificate.deleted" | "certificate.expiring" | "certificate.expired" | "document.ride.generated" | "document.ride.failed" | "document.email.sent" | "document.email.delivered" | "document.email.bounced" | "document.email.complained" | "document.email.failed" | "account.email_paused" | "account.email_resumed" | "export.completed" | "export.failed" | "*")[];
             /**
              * @description `full` (default): the event with a snapshot of its resource in `data`. `thin`: the event without `data`, only `id`, `type`, `environment` and `createdAt` (read the snapshot with GET /v1/events/{id}).
              * @default full
@@ -2168,7 +2318,7 @@ export type components = {
              */
             requested: boolean;
             /**
-             * @description `not_requested` (opted out), `skipped` (no recipient), `queued` (sent once authorized), then `sent`, `delivered`, `bounced`, `complained` or `failed`.
+             * @description `not_requested` (nobody asked for it), `skipped` (no recipient), `queued` (sent once authorized), then `sent`, `delivered`, `bounced`, `complained` or `failed`.
              * @example queued
              * @enum {string}
              */
@@ -2315,7 +2465,7 @@ export type components = {
         /** @description How Flashpi delivers the document once the SRI authorizes it. */
         DocumentOptions: {
             /**
-             * @description Email the authorized document (PDF and XML) to the counterparty, when it has an email address. Defaults to the issuer's `sendEmailByDefault` (true unless the issuer opted out).
+             * @description Email the authorized document (PDF and XML) to the counterparty, when it has an email address. Defaults to the issuer's `sendEmailByDefault` (false unless the issuer turned it on).
              * @example true
              */
             sendEmail?: boolean;
@@ -2564,7 +2714,7 @@ export type components = {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            type: "invoice.authorized" | "invoice.rejected" | "purchase_settlement.authorized" | "purchase_settlement.rejected" | "credit_note.authorized" | "credit_note.rejected" | "debit_note.authorized" | "debit_note.rejected" | "waybill.authorized" | "waybill.rejected" | "withholding.authorized" | "withholding.rejected" | "certificate.verified" | "certificate.pending" | "certificate.blocked" | "certificate.revoked" | "certificate.reactivated" | "certificate.deleted" | "document.ride.generated" | "document.ride.failed" | "document.email.sent" | "document.email.delivered" | "document.email.bounced" | "document.email.complained" | "document.email.failed" | "account.email_paused" | "account.email_resumed" | "export.completed" | "export.failed";
+            type: "invoice.authorized" | "invoice.rejected" | "purchase_settlement.authorized" | "purchase_settlement.rejected" | "credit_note.authorized" | "credit_note.rejected" | "debit_note.authorized" | "debit_note.rejected" | "waybill.authorized" | "waybill.rejected" | "withholding.authorized" | "withholding.rejected" | "certificate.verified" | "certificate.pending" | "certificate.blocked" | "certificate.revoked" | "certificate.reactivated" | "certificate.deleted" | "certificate.expiring" | "certificate.expired" | "document.ride.generated" | "document.ride.failed" | "document.email.sent" | "document.email.delivered" | "document.email.bounced" | "document.email.complained" | "document.email.failed" | "account.email_paused" | "account.email_resumed" | "export.completed" | "export.failed";
         };
         /** @description A bulk export of one issuer's documents of one mode, by issue date. Flashpi builds it in the background (`queued`, then `processing`); once `completed`, GET /v1/exports/{id}/download gives a short-lived link to its ZIP for 7 days, after which it is `expired`. The `export.completed` and `export.failed` events report the outcome. */
         Export: {
@@ -2737,8 +2887,8 @@ export type components = {
              */
             ruc: string;
             /**
-             * @description Default of a document request's `options.sendEmail`: true emails every authorized document (RIDE PDF and XML) to its buyer, false opts the issuer out. A request that sets `options.sendEmail` decides for itself.
-             * @example true
+             * @description Default of a document request's `options.sendEmail`: true emails every authorized document (RIDE PDF and XML) to its buyer, false emails only the documents whose request asks for it. A request that sets `options.sendEmail` decides for itself.
+             * @example false
              */
             sendEmailByDefault: boolean;
             taxProfile: components["schemas"]["IssuerTaxProfile"];
@@ -3270,8 +3420,8 @@ export type components = {
              */
             legalName?: string;
             /**
-             * @description Default of a document request's `options.sendEmail`: true emails every authorized document (RIDE PDF and XML) to its buyer, false opts the issuer out. A request that sets `options.sendEmail` decides for itself.
-             * @example true
+             * @description Default of a document request's `options.sendEmail`: true emails every authorized document (RIDE PDF and XML) to its buyer, false emails only the documents whose request asks for it. A request that sets `options.sendEmail` decides for itself.
+             * @example false
              */
             sendEmailByDefault?: boolean;
             taxProfile?: components["schemas"]["IssuerTaxProfilePatch"];
@@ -3300,7 +3450,7 @@ export type components = {
              *       "invoice.rejected"
              *     ]
              */
-            enabledEvents?: ("invoice.authorized" | "invoice.rejected" | "purchase_settlement.authorized" | "purchase_settlement.rejected" | "credit_note.authorized" | "credit_note.rejected" | "debit_note.authorized" | "debit_note.rejected" | "waybill.authorized" | "waybill.rejected" | "withholding.authorized" | "withholding.rejected" | "certificate.verified" | "certificate.pending" | "certificate.blocked" | "certificate.revoked" | "certificate.reactivated" | "certificate.deleted" | "document.ride.generated" | "document.ride.failed" | "document.email.sent" | "document.email.delivered" | "document.email.bounced" | "document.email.complained" | "document.email.failed" | "account.email_paused" | "account.email_resumed" | "export.completed" | "export.failed" | "*")[];
+            enabledEvents?: ("invoice.authorized" | "invoice.rejected" | "purchase_settlement.authorized" | "purchase_settlement.rejected" | "credit_note.authorized" | "credit_note.rejected" | "debit_note.authorized" | "debit_note.rejected" | "waybill.authorized" | "waybill.rejected" | "withholding.authorized" | "withholding.rejected" | "certificate.verified" | "certificate.pending" | "certificate.blocked" | "certificate.revoked" | "certificate.reactivated" | "certificate.deleted" | "certificate.expiring" | "certificate.expired" | "document.ride.generated" | "document.ride.failed" | "document.email.sent" | "document.email.delivered" | "document.email.bounced" | "document.email.complained" | "document.email.failed" | "account.email_paused" | "account.email_resumed" | "export.completed" | "export.failed" | "*")[];
             /**
              * @description `full` (default): the event with a snapshot of its resource in `data`. `thin`: the event without `data`, only `id`, `type`, `environment` and `createdAt` (read the snapshot with GET /v1/events/{id}).
              * @enum {string}
@@ -3445,7 +3595,7 @@ export type components = {
              * @example invoice.authorized
              * @enum {string}
              */
-            eventType: "invoice.authorized" | "invoice.rejected" | "purchase_settlement.authorized" | "purchase_settlement.rejected" | "credit_note.authorized" | "credit_note.rejected" | "debit_note.authorized" | "debit_note.rejected" | "waybill.authorized" | "waybill.rejected" | "withholding.authorized" | "withholding.rejected" | "certificate.verified" | "certificate.pending" | "certificate.blocked" | "certificate.revoked" | "certificate.reactivated" | "certificate.deleted" | "document.ride.generated" | "document.ride.failed" | "document.email.sent" | "document.email.delivered" | "document.email.bounced" | "document.email.complained" | "document.email.failed" | "account.email_paused" | "account.email_resumed" | "export.completed" | "export.failed";
+            eventType: "invoice.authorized" | "invoice.rejected" | "purchase_settlement.authorized" | "purchase_settlement.rejected" | "credit_note.authorized" | "credit_note.rejected" | "debit_note.authorized" | "debit_note.rejected" | "waybill.authorized" | "waybill.rejected" | "withholding.authorized" | "withholding.rejected" | "certificate.verified" | "certificate.pending" | "certificate.blocked" | "certificate.revoked" | "certificate.reactivated" | "certificate.deleted" | "certificate.expiring" | "certificate.expired" | "document.ride.generated" | "document.ride.failed" | "document.email.sent" | "document.email.delivered" | "document.email.bounced" | "document.email.complained" | "document.email.failed" | "account.email_paused" | "account.email_resumed" | "export.completed" | "export.failed";
             /** Format: uuid */
             id: string;
             /** Format: date-time */
@@ -3525,7 +3675,7 @@ export type components = {
              * @example invoice.authorized
              * @enum {string}
              */
-            eventType: "invoice.authorized" | "invoice.rejected" | "purchase_settlement.authorized" | "purchase_settlement.rejected" | "credit_note.authorized" | "credit_note.rejected" | "debit_note.authorized" | "debit_note.rejected" | "waybill.authorized" | "waybill.rejected" | "withholding.authorized" | "withholding.rejected" | "certificate.verified" | "certificate.pending" | "certificate.blocked" | "certificate.revoked" | "certificate.reactivated" | "certificate.deleted" | "document.ride.generated" | "document.ride.failed" | "document.email.sent" | "document.email.delivered" | "document.email.bounced" | "document.email.complained" | "document.email.failed" | "account.email_paused" | "account.email_resumed" | "export.completed" | "export.failed";
+            eventType: "invoice.authorized" | "invoice.rejected" | "purchase_settlement.authorized" | "purchase_settlement.rejected" | "credit_note.authorized" | "credit_note.rejected" | "debit_note.authorized" | "debit_note.rejected" | "waybill.authorized" | "waybill.rejected" | "withholding.authorized" | "withholding.rejected" | "certificate.verified" | "certificate.pending" | "certificate.blocked" | "certificate.revoked" | "certificate.reactivated" | "certificate.deleted" | "certificate.expiring" | "certificate.expired" | "document.ride.generated" | "document.ride.failed" | "document.email.sent" | "document.email.delivered" | "document.email.bounced" | "document.email.complained" | "document.email.failed" | "account.email_paused" | "account.email_resumed" | "export.completed" | "export.failed";
             /** Format: uuid */
             id: string;
             /** Format: date-time */
@@ -3585,7 +3735,7 @@ export type components = {
              *       "invoice.rejected"
              *     ]
              */
-            enabledEvents: ("invoice.authorized" | "invoice.rejected" | "purchase_settlement.authorized" | "purchase_settlement.rejected" | "credit_note.authorized" | "credit_note.rejected" | "debit_note.authorized" | "debit_note.rejected" | "waybill.authorized" | "waybill.rejected" | "withholding.authorized" | "withholding.rejected" | "certificate.verified" | "certificate.pending" | "certificate.blocked" | "certificate.revoked" | "certificate.reactivated" | "certificate.deleted" | "document.ride.generated" | "document.ride.failed" | "document.email.sent" | "document.email.delivered" | "document.email.bounced" | "document.email.complained" | "document.email.failed" | "account.email_paused" | "account.email_resumed" | "export.completed" | "export.failed" | "*")[];
+            enabledEvents: ("invoice.authorized" | "invoice.rejected" | "purchase_settlement.authorized" | "purchase_settlement.rejected" | "credit_note.authorized" | "credit_note.rejected" | "debit_note.authorized" | "debit_note.rejected" | "waybill.authorized" | "waybill.rejected" | "withholding.authorized" | "withholding.rejected" | "certificate.verified" | "certificate.pending" | "certificate.blocked" | "certificate.revoked" | "certificate.reactivated" | "certificate.deleted" | "certificate.expiring" | "certificate.expired" | "document.ride.generated" | "document.ride.failed" | "document.email.sent" | "document.email.delivered" | "document.email.bounced" | "document.email.complained" | "document.email.failed" | "account.email_paused" | "account.email_resumed" | "export.completed" | "export.failed" | "*")[];
             /**
              * @description Mode of the events it receives.
              * @enum {string}
@@ -3849,6 +3999,9 @@ export type CertificateEvent = components['schemas']['CertificateEvent'];
 export type CertificateList = components['schemas']['CertificateList'];
 export type CertificateRejection = components['schemas']['CertificateRejection'];
 export type CertificateRevocation = components['schemas']['CertificateRevocation'];
+export type CertificateUploadAuthorization = components['schemas']['CertificateUploadAuthorization'];
+export type CertificateUploadLink = components['schemas']['CertificateUploadLink'];
+export type CertificateUploadLinkList = components['schemas']['CertificateUploadLinkList'];
 export type CertificateWarning = components['schemas']['CertificateWarning'];
 export type CompletedIssuerOnboarding = components['schemas']['CompletedIssuerOnboarding'];
 export type CompleteIssuerOnboarding = components['schemas']['CompleteIssuerOnboarding'];
@@ -4603,7 +4756,7 @@ export interface operations {
                 /** @description Maximum number of items to return. */
                 limit?: number;
                 /** @description Only events of this type. */
-                type?: "invoice.authorized" | "invoice.rejected" | "purchase_settlement.authorized" | "purchase_settlement.rejected" | "credit_note.authorized" | "credit_note.rejected" | "debit_note.authorized" | "debit_note.rejected" | "waybill.authorized" | "waybill.rejected" | "withholding.authorized" | "withholding.rejected" | "certificate.verified" | "certificate.pending" | "certificate.blocked" | "certificate.revoked" | "certificate.reactivated" | "certificate.deleted" | "document.ride.generated" | "document.ride.failed" | "document.email.sent" | "document.email.delivered" | "document.email.bounced" | "document.email.complained" | "document.email.failed" | "account.email_paused" | "account.email_resumed" | "export.completed" | "export.failed";
+                type?: "invoice.authorized" | "invoice.rejected" | "purchase_settlement.authorized" | "purchase_settlement.rejected" | "credit_note.authorized" | "credit_note.rejected" | "debit_note.authorized" | "debit_note.rejected" | "waybill.authorized" | "waybill.rejected" | "withholding.authorized" | "withholding.rejected" | "certificate.verified" | "certificate.pending" | "certificate.blocked" | "certificate.revoked" | "certificate.reactivated" | "certificate.deleted" | "certificate.expiring" | "certificate.expired" | "document.ride.generated" | "document.ride.failed" | "document.email.sent" | "document.email.delivered" | "document.email.bounced" | "document.email.complained" | "document.email.failed" | "account.email_paused" | "account.email_resumed" | "export.completed" | "export.failed";
             };
             header?: {
                 /** @description Language of error messages and of the localized texts of resources (SRI messages, failures, certificate rejections): Spanish when the entry with the highest q-value is `es` or `es-` plus a region (`es-EC`, `es-419`), English otherwise. Errors state it in Content-Language. */
@@ -5768,6 +5921,276 @@ export interface operations {
             };
             /** @description validation_failed: see errors. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    certificateUploadLinksList: {
+        parameters: {
+            query?: {
+                /** @description The `pagination.nextCursor` of the previous page. Omit it for the first page. */
+                cursor?: string;
+                /** @description Maximum number of items to return. */
+                limit?: number;
+            };
+            header?: {
+                /** @description Language of error messages and of the localized texts of resources (SRI messages, failures, certificate rejections): Spanish when the entry with the highest q-value is `es` or `es-` plus a region (`es-EC`, `es-419`), English otherwise. Errors state it in Content-Language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description Your own ID for the request (letters, digits and `-_.:/+=`), echoed back in the X-Correlation-Id response header and logged next to the request ID. An invalid value gets 400 invalid_correlation_id. */
+                "X-Correlation-Id"?: components["parameters"]["CorrelationId"];
+            };
+            path: {
+                issuerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateUploadLinkList"];
+                };
+            };
+            /** @description `authentication_required`: no `Authorization: Bearer` header. `invalid_api_key`: the key is malformed, unknown or revoked. */
+            401: {
+                headers: {
+                    "WWW-Authenticate": components["headers"]["WwwAuthenticate"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The API key cannot perform this operation: key_scope_mismatch, key_read_only or ip_not_allowed; or its account is suspended (account_suspended). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description not_found: the issuer does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description validation_failed: invalid limit or cursor. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    certificateUploadLinksCreate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language of error messages and of the localized texts of resources (SRI messages, failures, certificate rejections): Spanish when the entry with the highest q-value is `es` or `es-` plus a region (`es-EC`, `es-419`), English otherwise. Errors state it in Content-Language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description Makes the request safe to retry: 1 to 255 visible ASCII characters (a UUID works well), remembered for 24 hours per account and mode. A retry with the same key and the same request returns the first successful response again, with the header `Idempotent-Replayed: true`, to any key of the account and mode whose scope covers it: an issuer-scoped key gets 403 key_scope_mismatch for another issuer's document, as without the header. The same key with a different request gets 422 idempotency_key_reused; while the first request still runs, 409 idempotency_key_in_progress. A failed request does not keep its key. */
+                "Idempotency-Key"?: string;
+                /** @description Your own ID for the request (letters, digits and `-_.:/+=`), echoed back in the X-Correlation-Id response header and logged next to the request ID. An invalid value gets 400 invalid_correlation_id. */
+                "X-Correlation-Id"?: components["parameters"]["CorrelationId"];
+            };
+            path: {
+                issuerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The link, with its `url`: the only time it is returned. */
+            201: {
+                headers: {
+                    /** @description `true` when this is the stored answer of an earlier request with the same Idempotency-Key (same status and body, no Location). Absent otherwise. */
+                    "Idempotent-Replayed"?: "true";
+                    /** @description Path of the link: /v1/issuers/{issuerId}/certificate-upload-links/{id}. Not sent on an idempotent replay (Idempotent-Replayed: true): build it from the body as shown. */
+                    Location?: string;
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateUploadLink"];
+                };
+            };
+            /** @description invalid_idempotency_key: the Idempotency-Key header is malformed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description `authentication_required`: no `Authorization: Bearer` header. `invalid_api_key`: the key is malformed, unknown or revoked. */
+            401: {
+                headers: {
+                    "WWW-Authenticate": components["headers"]["WwwAuthenticate"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The API key cannot perform this operation: key_scope_mismatch, key_read_only or ip_not_allowed; or its account is suspended (account_suspended). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description not_found: the issuer does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description idempotency_key_in_progress: a request with this Idempotency-Key is still running. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description idempotency_key_reused: the Idempotency-Key was used with a different request. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    certificateUploadLinksGet: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language of error messages and of the localized texts of resources (SRI messages, failures, certificate rejections): Spanish when the entry with the highest q-value is `es` or `es-` plus a region (`es-EC`, `es-419`), English otherwise. Errors state it in Content-Language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description Your own ID for the request (letters, digits and `-_.:/+=`), echoed back in the X-Correlation-Id response header and logged next to the request ID. An invalid value gets 400 invalid_correlation_id. */
+                "X-Correlation-Id"?: components["parameters"]["CorrelationId"];
+            };
+            path: {
+                issuerId: string;
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateUploadLink"];
+                };
+            };
+            /** @description `authentication_required`: no `Authorization: Bearer` header. `invalid_api_key`: the key is malformed, unknown or revoked. */
+            401: {
+                headers: {
+                    "WWW-Authenticate": components["headers"]["WwwAuthenticate"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The API key cannot perform this operation: key_scope_mismatch, key_read_only or ip_not_allowed; or its account is suspended (account_suspended). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    certificateUploadLinksRevoke: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language of error messages and of the localized texts of resources (SRI messages, failures, certificate rejections): Spanish when the entry with the highest q-value is `es` or `es-` plus a region (`es-EC`, `es-419`), English otherwise. Errors state it in Content-Language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description Your own ID for the request (letters, digits and `-_.:/+=`), echoed back in the X-Correlation-Id response header and logged next to the request ID. An invalid value gets 400 invalid_correlation_id. */
+                "X-Correlation-Id"?: components["parameters"]["CorrelationId"];
+            };
+            path: {
+                issuerId: string;
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateUploadLink"];
+                };
+            };
+            /** @description `authentication_required`: no `Authorization: Bearer` header. `invalid_api_key`: the key is malformed, unknown or revoked. */
+            401: {
+                headers: {
+                    "WWW-Authenticate": components["headers"]["WwwAuthenticate"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The API key cannot perform this operation: key_scope_mismatch, key_read_only or ip_not_allowed; or its account is suspended (account_suspended). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description not_found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7461,7 +7884,7 @@ export interface operations {
                 /** @description Only the delivery of this event. */
                 eventId?: string;
                 /** @description Only deliveries of this event type. */
-                eventType?: "invoice.authorized" | "invoice.rejected" | "purchase_settlement.authorized" | "purchase_settlement.rejected" | "credit_note.authorized" | "credit_note.rejected" | "debit_note.authorized" | "debit_note.rejected" | "waybill.authorized" | "waybill.rejected" | "withholding.authorized" | "withholding.rejected" | "certificate.verified" | "certificate.pending" | "certificate.blocked" | "certificate.revoked" | "certificate.reactivated" | "certificate.deleted" | "document.ride.generated" | "document.ride.failed" | "document.email.sent" | "document.email.delivered" | "document.email.bounced" | "document.email.complained" | "document.email.failed" | "account.email_paused" | "account.email_resumed" | "export.completed" | "export.failed";
+                eventType?: "invoice.authorized" | "invoice.rejected" | "purchase_settlement.authorized" | "purchase_settlement.rejected" | "credit_note.authorized" | "credit_note.rejected" | "debit_note.authorized" | "debit_note.rejected" | "waybill.authorized" | "waybill.rejected" | "withholding.authorized" | "withholding.rejected" | "certificate.verified" | "certificate.pending" | "certificate.blocked" | "certificate.revoked" | "certificate.reactivated" | "certificate.deleted" | "certificate.expiring" | "certificate.expired" | "document.ride.generated" | "document.ride.failed" | "document.email.sent" | "document.email.delivered" | "document.email.bounced" | "document.email.complained" | "document.email.failed" | "account.email_paused" | "account.email_resumed" | "export.completed" | "export.failed";
                 /** @description Maximum number of items to return. */
                 limit?: number;
                 /** @description Only deliveries in this status. */
@@ -8151,6 +8574,64 @@ export interface operations {
         };
     };
     webhookCertificateDeleted: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The event id (UUIDv7), the same on every attempt and replay: deduplicate on it. */
+                "webhook-id": string;
+                /** @description Space-separated `v1,<base64>` signatures: HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<body>` with the base64-decoded part of the whsec_ secret. Accept the request if any of them matches (there is one per valid secret during a rotation). */
+                "webhook-signature": string;
+                /** @description Unix time (seconds) of this attempt. Refuse values more than 5 minutes from your clock. */
+                "webhook-timestamp": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CertificateEvent"] | components["schemas"]["EventThin"];
+            };
+        };
+        responses: {
+            /** @description Acknowledged. Anything else is retried. */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    webhookCertificateExpired: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The event id (UUIDv7), the same on every attempt and replay: deduplicate on it. */
+                "webhook-id": string;
+                /** @description Space-separated `v1,<base64>` signatures: HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<body>` with the base64-decoded part of the whsec_ secret. Accept the request if any of them matches (there is one per valid secret during a rotation). */
+                "webhook-signature": string;
+                /** @description Unix time (seconds) of this attempt. Refuse values more than 5 minutes from your clock. */
+                "webhook-timestamp": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CertificateEvent"] | components["schemas"]["EventThin"];
+            };
+        };
+        responses: {
+            /** @description Acknowledged. Anything else is retried. */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    webhookCertificateExpiring: {
         parameters: {
             query?: never;
             header: {
